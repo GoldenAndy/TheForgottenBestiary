@@ -14,6 +14,12 @@ public class PlayerVida : MonoBehaviour, IDamageable
     [Tooltip("Tiempo que se espera después de morir antes de mostrar el Game Over.")]
     [SerializeField] private float tiempoAntesDeGameOver = 2f;
 
+    [Tooltip("Si está activo, carga directamente la escena de Game Over en lugar de usar PanelDerrota.")]
+    [SerializeField] private bool forzarEscenaGameOver = false;
+
+    [Tooltip("Nombre de la escena de Game Over si no hay PanelDerrota o si se fuerza la escena.")]
+    [SerializeField] private string nombreEscenaGameOver = "MenuPerder";
+
     [Header("Reacción al daño")]
     [Tooltip("Tiempo durante el cual el jugador no podrá controlar el movimiento.")]
     [SerializeField] private float duracionBloqueoMovimiento = 0.25f;
@@ -33,45 +39,35 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
     public bool EsInvulnerable => esInvulnerable;
 
-
     // =========================================================
     // AWAKE
     // =========================================================
 
     private void Awake()
     {
-        spriteRenderer =
-            GetComponent<SpriteRenderer>();
-
-        movimiento =
-            GetComponent<PlayerMovementTest>();
-
-        playerStats =
-            GetComponent<PlayerStats>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        movimiento = GetComponent<PlayerMovementTest>();
+        playerStats = GetComponent<PlayerStats>();
 
         if (playerStats == null)
         {
-            playerStats =
-                PlayerStats.Instance;
+            playerStats = PlayerStats.Instance;
         }
 
         if (playerStats == null)
         {
             Debug.LogError(
-                "No se encontró PlayerStats. " +
-                "El jugador no podrá recibir daño.",
+                "No se encontró PlayerStats. El jugador no podrá recibir daño.",
                 this
             );
         }
     }
 
-
     // =========================================================
     // RECIBIR DAÑO
     // =========================================================
 
-    public void RecibirDano(
-        DamageInfo damageInfo)
+    public void RecibirDano(DamageInfo damageInfo)
     {
         if (estaMuerto)
             return;
@@ -85,18 +81,12 @@ public class PlayerVida : MonoBehaviour, IDamageable
         if (playerStats == null)
             return;
 
-        playerStats.TakeDamage(
-            damageInfo.dano
-        );
+        playerStats.TakeDamage(damageInfo.dano);
 
         Debug.Log(
-            $"{gameObject.name} recibió " +
-            $"{damageInfo.dano} de daño. " +
-            $"Vida actual: " +
-            $"{playerStats.Health}/" +
-            $"{playerStats.MaxHealth}"
+            $"{gameObject.name} recibió {damageInfo.dano} de daño. " +
+            $"Vida actual: {playerStats.Health}/{playerStats.MaxHealth}"
         );
-
 
         // =====================================================
         // MUERTE
@@ -104,30 +94,22 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
         if (playerStats.Health <= 0f)
         {
-            if (AudioManager.Instance != null &&
-                sonidoMuerte != null)
+            if (AudioManager.Instance != null && sonidoMuerte != null)
             {
-                AudioManager.Instance.ReproducirSFX(
-                    sonidoMuerte
-                );
+                AudioManager.Instance.ReproducirSFX(sonidoMuerte);
             }
 
             Morir();
-
             return;
         }
-
 
         // =====================================================
         // DAÑO NORMAL
         // =====================================================
 
-        if (AudioManager.Instance != null &&
-            sonidoDano != null)
+        if (AudioManager.Instance != null && sonidoDano != null)
         {
-            AudioManager.Instance.ReproducirSFX(
-                sonidoDano
-            );
+            AudioManager.Instance.ReproducirSFX(sonidoDano);
         }
 
         if (movimiento != null)
@@ -141,17 +123,11 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
         if (coroutineInvulnerabilidad != null)
         {
-            StopCoroutine(
-                coroutineInvulnerabilidad
-            );
+            StopCoroutine(coroutineInvulnerabilidad);
         }
 
-        coroutineInvulnerabilidad =
-            StartCoroutine(
-                ActivarInvulnerabilidad()
-            );
+        coroutineInvulnerabilidad = StartCoroutine(ActivarInvulnerabilidad());
     }
-
 
     // =========================================================
     // INVULNERABILIDAD
@@ -160,34 +136,19 @@ public class PlayerVida : MonoBehaviour, IDamageable
     private IEnumerator ActivarInvulnerabilidad()
     {
         esInvulnerable = true;
+        float tiempoTranscurrido = 0f;
 
-        float tiempoTranscurrido =
-            0f;
-
-        while (tiempoTranscurrido <
-               duracionInvulnerabilidad)
+        while (tiempoTranscurrido < duracionInvulnerabilidad)
         {
-            spriteRenderer.enabled =
-                !spriteRenderer.enabled;
-
-            yield return new WaitForSeconds(
-                intervaloParpadeo
-            );
-
-            tiempoTranscurrido +=
-                intervaloParpadeo;
+            spriteRenderer.enabled = !spriteRenderer.enabled;
+            yield return new WaitForSeconds(intervaloParpadeo);
+            tiempoTranscurrido += intervaloParpadeo;
         }
 
-        spriteRenderer.enabled =
-            true;
-
-        esInvulnerable =
-            false;
-
-        coroutineInvulnerabilidad =
-            null;
+        spriteRenderer.enabled = true;
+        esInvulnerable = false;
+        coroutineInvulnerabilidad = null;
     }
-
 
     // =========================================================
     // MUERTE
@@ -198,12 +159,8 @@ public class PlayerVida : MonoBehaviour, IDamageable
         if (estaMuerto)
             return;
 
-        estaMuerto =
-            true;
-
-        esInvulnerable =
-            true;
-
+        estaMuerto = true;
+        esInvulnerable = true;
 
         // =====================================================
         // DETENER PARPADEO
@@ -211,17 +168,11 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
         if (coroutineInvulnerabilidad != null)
         {
-            StopCoroutine(
-                coroutineInvulnerabilidad
-            );
-
-            coroutineInvulnerabilidad =
-                null;
+            StopCoroutine(coroutineInvulnerabilidad);
+            coroutineInvulnerabilidad = null;
         }
 
-        spriteRenderer.enabled =
-            true;
-
+        spriteRenderer.enabled = true;
 
         // =====================================================
         // REPRODUCIR ANIMACIÓN DE MUERTE
@@ -232,20 +183,14 @@ public class PlayerVida : MonoBehaviour, IDamageable
             movimiento.ReproducirMuerte();
         }
 
-        Debug.Log(
-            "El jugador se quedó sin vida."
-        );
-
+        Debug.Log("El jugador se quedó sin vida.");
 
         // =====================================================
         // ESPERAR ANTES DEL GAME OVER
         // =====================================================
 
-        StartCoroutine(
-            MostrarGameOver()
-        );
+        StartCoroutine(MostrarGameOver());
     }
-
 
     // =========================================================
     // MOSTRAR GAME OVER
@@ -253,23 +198,32 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
     private IEnumerator MostrarGameOver()
     {
-        /*
-         * Esperamos para permitir que la animación
-         * de muerte termine antes de cambiar de escena.
-         *
-         * WaitForSecondsRealtime permite que funcione
-         * incluso si el Time.timeScale llegara a ser 0.
-         */
+        yield return new WaitForSecondsRealtime(tiempoAntesDeGameOver);
 
-        yield return new WaitForSecondsRealtime(
-            tiempoAntesDeGameOver
-        );
+        if (!forzarEscenaGameOver)
+        {
+            GestorJuego gestor = FindFirstObjectByType<GestorJuego>();
+            if (gestor != null)
+            {
+                gestor.ActivarDerrota();
+                yield break;
+            }
+        }
 
-        SceneManager.LoadScene(
-            "MenuPerder"
-        );
+        if (!string.IsNullOrWhiteSpace(nombreEscenaGameOver) &&
+            Application.CanStreamedLevelBeLoaded(nombreEscenaGameOver))
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(nombreEscenaGameOver);
+        }
+        else
+        {
+            Debug.LogWarning(
+                $"No se encontró GestorJuego ni una escena válida llamada '{nombreEscenaGameOver}' en Build Settings.",
+                this
+            );
+        }
     }
-
 
     // =========================================================
     // ON DISABLE
@@ -279,8 +233,7 @@ public class PlayerVida : MonoBehaviour, IDamageable
     {
         if (spriteRenderer != null)
         {
-            spriteRenderer.enabled =
-                true;
+            spriteRenderer.enabled = true;
         }
     }
 }

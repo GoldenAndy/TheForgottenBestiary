@@ -2,19 +2,19 @@ using UnityEngine;
 
 public class ZonaMeta : MonoBehaviour
 {
-    private bool yaTermino = false; // Seguro para que solo se active una vez
+    private bool yaTermino = false;
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (yaTermino) return;
 
-        // Comprueba si el objeto que llegó tiene la etiqueta "Player"
+        Debug.Log($"Entro al trigger con: {collision.gameObject.name} (Tag: {collision.tag})");
+
         if (collision.CompareTag("Player"))
         {
             yaTermino = true;
-            Debug.Log("¡Nivel completado! Activando victoria...");
+            Debug.Log("Nivel completado! Activando victoria...");
 
-            // Busca el GameManager en la escena y activa la victoria
             GestorJuego gestor = FindObjectOfType<GestorJuego>();
             if (gestor != null)
             {
@@ -22,7 +22,7 @@ public class ZonaMeta : MonoBehaviour
             }
             else
             {
-                Debug.LogError("No se encontró el GestorJuego en la escena.");
+                Debug.LogError("No se encontro el GestorJuego en la escena.");
             }
         }
     }
