@@ -245,10 +245,10 @@ MonoBehaviour:
   anticipacionJugador: 0.2
   tiempoMaximoPicada: 1.6
   distanciaLateralMinimaPicada: 2.6
-  distanciaLateralMaximaPicada: 4.5
+  distanciaLateralMaximaPicada: 8
   anguloMaximoPicadaDesdeHorizontal: 50
   velocidadPreparacionPicada: 2.8
-  tiempoMaximoPreparacionPicada: 2.5
+  tiempoMaximoPreparacionPicada: 5
   margenPreparacionPicada: 0.25
   capaSuelo:
     serializedVersion: 2
@@ -257,9 +257,6 @@ MonoBehaviour:
   velocidadRetirada: 6.5
   distanciaLateralRetirada: 2.5
   distanciaLlegada: 0.25
-  velocidadEvasion: 10
-  distanciaEvasionHorizontal: 3
-  distanciaEvasionVertical: 2.2
   tiempoGolpeada: 0.3
   retrocesoGolpe: 5.5
   impulsoVerticalGolpe: 1.2
@@ -286,9 +283,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a41c1c11c6a2e848aa69f032dbbcccb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  soloVulnerableDurantePicada: 1
-  primerGolpeSeEsquiva: 1
-  bloqueoTrasIntento: 0.4
 --- !u!114 &1857097505046572030
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -320,24 +314,17 @@ MonoBehaviour:
   radioActivacionJefe: 12
   cooldownMin: 1.2
   cooldownMax: 2.2
-  distanciaHostigamiento: 1.8
-  velocidadHostigamiento: 6
-  velocidadAtaquePinza: 10.5
-  duracionHostigamiento: 1.1
   radioOrbita: 2.2
   velocidadAngular: 250
   vueltasMinimas: 1
   vueltasMaximas: 3
   velocidadSalidaSupergiro: 12
-  distanciaMaximaInicioSuperGiro: 3.5
-  probabilidadSuperGiro: 0.4
   distanciaPreparacionLateral: 2.8
   velocidadPreparacionLateral: 7
   distanciaCruceAtaque: 3
   toleranciaPreparacionLateral: 0.35
-  offsetAlturaAtaqueLateral: 0
   retrasoEntreSalidas: 0.3
-  tiempoMaximoColocacion: 2.5
+  tiempoMaximoColocacion: 5
   tiempoMaximoPatron: 18
   velocidadDerivaOrbita: 0.85
 --- !u!114 &1364621227940959029

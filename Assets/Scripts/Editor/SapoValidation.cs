@@ -100,6 +100,7 @@ public static class SapoValidation
             float x=initialCount<=5?positions[initialCount-1][i]:(i-(initialCount-1)*0.5f)*0.72f;
             go.transform.position=new Vector3(2000+x,50.32f,0);frogs[i]=go.GetComponent<SapoEnemy>();
             Set(frogs[i],"jugador",target.transform);Set(go.GetComponent<SapoCoordinacionGrupo>(),"jugador",target.transform);
+            Set(go.GetComponent<SapoCoordinacionGrupo>(),"permitirTorre",false); // Normal tactics have a separate attack budget from the five-member special.
         }
         fixture.SetActive(true);
         swordCol.enabled=false;

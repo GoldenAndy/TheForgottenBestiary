@@ -11,12 +11,12 @@ public static class AguilaValidation
 {
     private const string Pending = "TFB.EagleTests.Pending", Result = "TFB.EagleTests.Result";
     private static readonly string[] Cases = {
-        "Vuelo individual y evasiones", "Lider muere en orbita", "Seguidora muere en orbita",
+        "Vuelo individual diagonal sin evasiones", "Lider muere en orbita", "Seguidora muere en orbita",
         "Atacante muere mientras su aliada espera", "Muere la que espera", "Muerte durante colocacion",
         "Superviviente herida conserva recuperacion", "Companera desactivada", "Coordinador deshabilitado",
         "Companera destruida", "Tres aguilas sin parejas cruzadas", "Ataque interrumpido sin espera infinita",
         "Jugador en movimiento y limite del patron", "Ambas derrotadas en el mismo frame",
-        "Pinza completa", "Muerte durante pinza", "Supergiro completo de tres vueltas"
+        "Picada coordinada completa", "Muerte durante picada coordinada", "Supergiro completo de tres vueltas"
     };
     private static GameObject fixture, target, originalPlayer;
     private static Camera camera;
@@ -147,16 +147,16 @@ public static class AguilaValidation
                     bird.GetComponent<Rigidbody2D>().velocity = Vector2.zero;
                 }
                 bool pinza = caseIndex == 14 || caseIndex == 15;
-                Invoke(leader, pinza ? "IniciarPinza" : "IniciarSuperGiro");
-                Require(leader.PatronActual == (pinza ? "Pinza" : "SuperGiro"), "Comienza el patron");
+                Invoke(leader, pinza ? "IniciarAtaqueNormal" : "IniciarSuperGiro");
+                Require(leader.PatronActual == (pinza ? "AtaqueNormal" : "SuperGiro"), "Comienza el patron");
                 stage = 1; since = Time.time; return;
             }
             if (stage == 1)
             {
                 var a = leader.GetComponent<AguilaEnemy>();
                 var b = leader.ParejaActual;
-                attackAObserved |= a.EstaEnLanzamientoDuo;
-                attackBObserved |= b.EstaEnLanzamientoDuo;
+                attackAObserved |= caseIndex == 14 ? a.PicadasRealizadas > 0 : a.EstaEnLanzamientoDuo;
+                attackBObserved |= caseIndex == 14 ? b.PicadasRealizadas > 0 : b.EstaEnLanzamientoDuo;
                 if (caseIndex == 14 || caseIndex == 16)
                 {
                     if (leader.PatronActual == "Cooldown")
@@ -174,7 +174,7 @@ public static class AguilaValidation
                     Require(elapsed < 19f, "No existe espera infinita con jugador movil"); return;
                 }
                 AguilaEnemy victim = null;
-                if (caseIndex == 15 && (a.EstaEnLanzamientoDuo || b.EstaEnLanzamientoDuo)) victim = a.EstaEnLanzamientoDuo ? a : b;
+                if (caseIndex == 15 && (a.EstaEnPicada || b.EstaEnPicada)) victim = a.EstaEnPicada ? a : b;
                 if (caseIndex == 1 && elapsed > 0.4f) victim = a;
                 if (caseIndex == 2 && elapsed > 0.4f) victim = b;
                 if (caseIndex == 5 && (leader.FaseSalidaA == "Colocandose" || leader.FaseSalidaB == "Colocandose"))
@@ -253,7 +253,7 @@ public static class AguilaValidation
             Invoke(bird,"IniciarPicada",(Vector2)target.transform.position);
             int hp=bird.GetComponent<EnemigoVida>().VidaActual;
             bird.GetComponent<EnemigoVida>().RecibirDano(Damage(1));
-            Require(bird.GetComponent<EnemigoVida>().VidaActual==hp && bird.EstadoActual==AguilaEnemy.EstadoAguila.Evasion,"Primer golpe esquivado");
+            Require(bird.GetComponent<EnemigoVida>().VidaActual==hp-1 && bird.EstadoActual==AguilaEnemy.EstadoAguila.Golpeada,"Primer golpe conectado aceptado");
             stage=1;since=Time.time;
         }
         else if(stage==1 && elapsed>0.5f)
@@ -262,16 +262,11 @@ public static class AguilaValidation
             int hp=bird.GetComponent<EnemigoVida>().VidaActual;
             bird.GetComponent<EnemigoVida>().RecibirDano(Damage(1));
             Require(bird.GetComponent<EnemigoVida>().VidaActual==hp-1 && bird.EstadoActual==AguilaEnemy.EstadoAguila.Golpeada,"Segundo golpe aceptado");
-            Pass("Dos picadas, planeo suave y ciclo esquivar/recibir correctos");
+            Pass("Dos picadas diagonales, planeo suave y golpes siempre aceptados");
         }
     }
     private static void Kill(AguilaEnemy bird,bool keepDefense)
     {
-        if(!keepDefense)
-        {
-            var defense=bird.GetComponent<AguilaDefensa>();
-            Set(defense,"soloVulnerableDurantePicada",false);Set(defense,"siguienteGolpeSeEsquiva",false);Set(defense,"bloqueoHasta",0f);
-        }
         bird.GetComponent<EnemigoVida>().RecibirDano(Damage(100));
         Require(bird.GetComponent<EnemigoVida>().EstaMuerto,"Daño letal confirmado");
     }

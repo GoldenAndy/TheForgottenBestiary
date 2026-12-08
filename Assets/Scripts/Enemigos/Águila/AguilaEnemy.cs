@@ -125,7 +125,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
         "busca un buen ángulo. Evita que persiga al jugador demasiado lejos."
     )]
     [SerializeField]
-    private float distanciaLateralMaximaPicada = 4.5f;
+    private float distanciaLateralMaximaPicada = 8f;
 
     [Tooltip(
         "Ángulo máximo de la picada medido desde la horizontal. " +
@@ -149,7 +149,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
         "Si no puede conseguirlo, cancela el intento y sigue patrullando."
     )]
     [SerializeField]
-    private float tiempoMaximoPreparacionPicada = 2.5f;
+    private float tiempoMaximoPreparacionPicada = 5f;
 
     [Tooltip(
         "Margen para considerar que llegó aproximadamente " +
@@ -192,16 +192,6 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
     // EVASIÓN
     // =========================================================
 
-    [Header("Evasión de espada")]
-
-    [SerializeField]
-    private float velocidadEvasion = 10f;
-
-    [SerializeField]
-    private float distanciaEvasionHorizontal = 3f;
-
-    [SerializeField]
-    private float distanciaEvasionVertical = 2.2f;
 
 
     // =========================================================
@@ -306,6 +296,68 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     private Rigidbody2D jugadorRb;
     private Camera camara;
+    private Collider2D cuerpoAguila, cuerpoJugador;
+    private BoxCollider2D espadaJugador;
+    private Transform jugadorDatos;
+    private bool cuerpoJugadorIgnorado;
+    public int PicadasRealizadas { get; private set; }
+    public Vector2 ObjetivoPicada => objetivoPicada;
+    public Vector2 DireccionPicada => direccionAtaque;
+    public Vector2 InicioUltimaPicada { get; private set; }
+    public bool PrepararAtaqueNormalCoordinado()
+    {
+        if (!EstaViva || !EstaPatrullando || jugador == null) return false;
+        IniciarPreparacionPicada(); return true;
+    }
+    public void CancelarAtaqueNormalCoordinado()
+    {
+        if (estadoActual == EstadoAguila.PreparandoPicada || estadoActual == EstadoAguila.Picada) IniciarRetirada();
+    }
+
+    public float AlturaAtaqueLateral
+    {
+        get
+        {
+            ResolverCuerpos();
+            if (espadaJugador != null) return espadaJugador.transform.TransformPoint(espadaJugador.offset).y;
+            return cuerpoJugador != null ? cuerpoJugador.bounds.center.y : jugador != null ? jugador.position.y : rb.position.y;
+        }
+    }
+    private void ResolverCuerpos()
+    {
+        if (jugadorDatos == jugador) return;
+        RestaurarContactoJugador(); jugadorDatos = jugador; cuerpoJugador = null; espadaJugador = null;
+        if (jugador == null) return;
+        foreach (var c in jugador.GetComponentsInChildren<Collider2D>(true))
+            if (!c.isTrigger && c.attachedRigidbody == jugador.GetComponent<Rigidbody2D>()) { cuerpoJugador = c; break; }
+        var espada = jugador.GetComponentInChildren<EspadaHitbox>(true);
+        if (espada != null) espadaJugador = espada.GetComponent<BoxCollider2D>();
+    }
+    private bool EsPasadaLateral()
+    {
+        // Normal dives can hit a player who moves into the committed diagonal path.
+        if (estadoActual == EstadoAguila.Picada) return true;
+        return estadoActual == EstadoAguila.DuoLanzamiento &&
+            Mathf.Abs(direccionAtaque.y) < 0.05f && cuerpoAguila != null &&
+            Mathf.Abs(cuerpoAguila.bounds.center.y - AlturaAtaqueLateral) <= 0.35f;
+    }
+    private void ActualizarContactoJugador()
+    {
+        ResolverCuerpos();
+        if (cuerpoAguila == null || cuerpoJugador == null) return;
+        if (!EsPasadaLateral())
+        {
+            if (!cuerpoJugadorIgnorado) Physics2D.IgnoreCollision(cuerpoAguila, cuerpoJugador, true);
+            cuerpoJugadorIgnorado = true;
+        }
+        else if (cuerpoJugadorIgnorado && !cuerpoAguila.bounds.Intersects(cuerpoJugador.bounds)) RestaurarContactoJugador();
+    }
+    private void RestaurarContactoJugador()
+    {
+        if (cuerpoJugadorIgnorado && cuerpoAguila != null && cuerpoJugador != null)
+            Physics2D.IgnoreCollision(cuerpoAguila, cuerpoJugador, false);
+        cuerpoJugadorIgnorado = false;
+    }
 
 
     // =========================================================
@@ -340,7 +392,6 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     private Vector2 objetivoRetirada;
 
-    private Vector2 objetivoEvasion;
 
 
     // =========================================================
@@ -431,6 +482,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
         contacto =
             GetComponent<EnemigoContacto>();
+        cuerpoAguila = GetComponent<Collider2D>();
 
         posicionInicial =
             transform.position;
@@ -524,6 +576,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     private void OnDisable()
     {
+        RestaurarContactoJugador();
         if (vida != null) vida.OnDerrotado -= AlSerDerrotada;
         if (contacto != null)
         {
@@ -540,6 +593,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
     private void FixedUpdate()
     {
         if (!EstaViva) return;
+        ActualizarContactoJugador();
         if (ultimoEstado != estadoActual) { ultimoEstado = estadoActual; tiempoEnEstado = 0f; }
         tiempoEnEstado += Time.fixedDeltaTime;
         fasePlaneo += Time.fixedDeltaTime * frecuenciaPlaneo * variacionVuelo;
@@ -729,6 +783,8 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
         {
             DesactivarCombate(); return;
         }
+        // A paired eagle attacks only on its coordinator's turn, including during cooldowns.
+        if (modoJefeDuoActivo && coordinador != null && coordinador.TieneParejaValida) return;
         tiempoHastaAtaque -= Time.fixedDeltaTime;
         if (tiempoHastaAtaque <= 0f && EstaVisibleEnCamara()) IniciarPreparacionPicada();
     }
@@ -802,8 +858,9 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
         Vector2 prediccion = ObtenerPosicionPredichaJugador();
         float lateral = Mathf.Min(CalcularDistanciaLateralNecesaria(prediccion) + margenPreparacionPicada, distanciaLateralMaximaPicada);
-        float x = jugador.position.x + ladoPreparacionPicada * lateral;
-        Vector2 diferencia = new Vector2(x - rb.position.x, AlturaDePlaneo() - rb.position.y);
+        float x = prediccion.x + ladoPreparacionPicada * lateral;
+        float altura = Mathf.Max(AlturaDePlaneo(), AlturaAtaqueLateral + 2.6f);
+        Vector2 diferencia = new Vector2(x - rb.position.x, altura - rb.position.y);
         var deseada = new Vector2(Mathf.Clamp(diferencia.x * 2.2f, -velocidadPreparacionPicada, velocidadPreparacionPicada),
             Mathf.Clamp(diferencia.y * 1.8f, -velocidadAjusteAltura, velocidadAjusteAltura));
         if (Mathf.Abs(diferencia.x) < margenPreparacionPicada * 0.1f) deseada.x = 0f;
@@ -869,6 +926,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
     private bool PuedeIniciarPicadaDesdeAqui(
         Vector2 posicionObjetivoJugador)
     {
+        if (rb.position.y < posicionObjetivoJugador.y + 0.8f || Mathf.Abs(rb.velocity.y) > 0.6f) return false;
         Vector2 diferencia =
             posicionObjetivoJugador -
             rb.position;
@@ -969,8 +1027,14 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     private Vector2 ObtenerPosicionPredichaJugador()
     {
-        var avance = jugadorRb != null ? Vector2.ClampMagnitude(jugadorRb.velocity * anticipacionJugador, 1.25f) : Vector2.zero;
-        return (Vector2)jugador.position + avance;
+        ResolverCuerpos();
+        float centroX = cuerpoJugador != null ? cuerpoJugador.bounds.center.x : jugador.position.x;
+        float anchoJugador = cuerpoJugador != null ? cuerpoJugador.bounds.extents.x : 0.45f;
+        float anchoAguila = cuerpoAguila != null ? cuerpoAguila.bounds.extents.x : 0.8f;
+        float avance = jugadorRb != null ? Mathf.Max(0f, jugadorRb.velocity.x * ladoPreparacionPicada * anticipacionJugador) : 0f;
+        float margen = anchoJugador + anchoAguila + 0.4f + Mathf.Min(0.6f, avance);
+        // Aim outside the player's current silhouette. Prediction never pulls the goal onto the head.
+        return new Vector2(centroX + ladoPreparacionPicada * margen, AlturaAtaqueLateral);
     }
 
 
@@ -980,12 +1044,14 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     private void IniciarPicada(Vector2 posicionObjetivo)
     {
+        if (!PuedeIniciarPicadaDesdeAqui(posicionObjetivo))
+        { CancelarPreparacionPicada(); return; }
         estadoActual = EstadoAguila.Picada;
         tiempoEnEstado = 0f;
         tiempoActualPicada = 0f;
         direccionAtaque = (posicionObjetivo - rb.position).normalized;
-        if (direccionAtaque.sqrMagnitude < 0.01f) direccionAtaque = Vector2.down;
-        objetivoPicada = posicionObjetivo + direccionAtaque * 0.9f;
+        objetivoPicada = posicionObjetivo;
+        InicioUltimaPicada = rb.position; PicadasRealizadas++;
         animator.CrossFade(estadoAtaque, 0.05f);
     }
 
@@ -999,7 +1065,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
         tiempoActualPicada += Time.fixedDeltaTime;
         AplicarVelocidadSuave(direccionAtaque * velocidadPicada, aceleracionAtaque);
         // Commit to a pass. Never reverse or home in on a point after overshooting it.
-        if (Vector2.Dot(objetivoPicada - rb.position, direccionAtaque) <= 0f ||
+        if (Vector2.Dot(objetivoPicada - rb.position, direccionAtaque) <= 0.15f ||
             SueloDemasiadoCerca() || tiempoActualPicada >= tiempoMaximoPicada) IniciarRetirada();
     }
 
@@ -1111,26 +1177,13 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
 
     public void ForzarEvasion()
     {
-        if (!EstaViva || jugador == null || estadoActual == EstadoAguila.Golpeada) return;
-        duoIgnorarEvasion = false;
-        estadoActual = EstadoAguila.Evasion;
-        tiempoActualPicada = 0f;
-        float lado = Mathf.Sign(rb.position.x - jugador.position.x);
-        if (Mathf.Abs(rb.position.x - jugador.position.x) < 0.1f) lado = rb.velocity.x < 0f ? 1f : -1f;
-        float variacion = Random.Range(0.92f, 1.08f);
-        objetivoEvasion = rb.position + new Vector2(lado * distanciaEvasionHorizontal * variacion, distanciaEvasionVertical);
-        ReproducirIdle();
+        // Legacy API: connected sword hits no longer trigger evasion.
     }
 
 
     private void ActualizarEvasion()
     {
-        if (MoverHacia(
-            objetivoEvasion,
-            velocidadEvasion))
-        {
-            IniciarRetirada();
-        }
+        IniciarRetirada();
     }
 
 
@@ -1275,36 +1328,7 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
     public bool PuedeDañarPorContacto(
         Collider2D objetivo)
     {
-        switch (estadoActual)
-        {
-            // Ataque individual real.
-            case EstadoAguila.Picada:
-
-            // Ataque disparado de los patrones de dúo.
-            case EstadoAguila.DuoLanzamiento:
-
-            // Compañero que cierra al jugador durante la pinza.
-            case EstadoAguila.DuoHostigamiento:
-
-            // Conservamos el comportamiento que ya tenías:
-            // durante el Supergiro puede rozar y hacer daño.
-            case EstadoAguila.DuoOrbita:
-
-                return true;
-
-
-            // Todo lo demás es movimiento NO ofensivo.
-            case EstadoAguila.Esperando:
-            case EstadoAguila.Patrulla:
-            case EstadoAguila.PreparandoPicada:
-            case EstadoAguila.Retirada:
-            case EstadoAguila.Evasion:
-            case EstadoAguila.Golpeada:
-
-            default:
-
-                return false;
-        }
+        return EstaViva && EsPasadaLateral();
     }
 
 
@@ -1672,6 +1696,9 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
     {
         if (!PuedeSerDirigidaPorPareja)
             return;
+        if (Mathf.Abs(rb.position.y - AlturaAtaqueLateral) > 0.18f ||
+            Mathf.Abs(rb.position.x - jugador.position.x) < 1.5f)
+        { IniciarRetirada(); return; }
 
         combateActivo =
             true;
@@ -1680,11 +1707,10 @@ public class AguilaEnemy : MonoBehaviour, IFiltroDanoContacto
             EstadoAguila.DuoLanzamiento;
         tiempoEnEstado = 0f;
 
-        duoDestino =
-            destino;
+        duoDestino = new Vector2(destino.x, rb.position.y);
 
-        direccionAtaque = (destino - rb.position).normalized;
-        if (direccionAtaque.sqrMagnitude < 0.01f) direccionAtaque = Vector2.right;
+        direccionAtaque = Vector2.right * Mathf.Sign(destino.x - rb.position.x);
+        rb.velocity = new Vector2(rb.velocity.x, 0f);
 
         duoVelocidadMovimiento =
             Mathf.Max(

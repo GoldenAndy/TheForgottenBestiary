@@ -60,8 +60,10 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 25a344c22639b6a47b66ebb3ea8c63c0, type: 3}
     - {fileID: 21300000, guid: 9d1f5c50255d8694e8d1548f0e8ba887, type: 3}
     habitat: Cielo y alturas del bosque
-    description: "Vigila desde el aire y ataca en picada. Al compartir territorio
-      con otra \xE1guila, coordina maniobras m\xE1s peligrosas."
-    fieldNotes: Observa la picada y sus evasiones. Busca el instante en que expone
-      su cuerpo y responde con la espada.
+    description: "Vigila desde el aire y se lanza en picada hacia los costados. En
+      pareja, alterna una picada individual con un supergiro; cada \xE1guila toma
+      su turno."
+    fieldNotes: 'Anticipa la picada y defiende el costado con la espada. Una vez
+      lanzada, mantiene su trayectoria: no te cruces bajo ella. Cada golpe que conectes
+      puede herirla.'
     grandfatherNote: 'No mires sus garras: aprende a leer su vuelo.'

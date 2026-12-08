@@ -7,6 +7,7 @@ using UnityEngine;
 [RequireComponent(typeof(EnemigoContacto))]
 [RequireComponent(typeof(SapoSensorSuelo))]
 [RequireComponent(typeof(SapoCoordinacionGrupo))]
+[RequireComponent(typeof(SapoColisionesAliados))]
 public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
 {
     private enum TipoSalto
@@ -104,7 +105,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     )]
     [SerializeField]
     private bool spriteMiraDerecha = false;
-    public enum EstadoSapo { Observando, Preparando, EnAire, Recuperando, Herido, Derrotado }
+    public enum EstadoSapo { Observando, Preparando, EnAire, Recuperando, Herido, Derrotado, FormandoTorre }
     public enum AccionSapo { Esperar, Presionar, Interceptar, Flanquear, Amagar, Reposicionar, Esquivar }
 
     [Header("Lectura y compromiso")]
@@ -140,13 +141,27 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     private Color colorOriginal;
     private Vector3 escalaVisualOriginal;
     private Coroutine coroutineSquash;
+    private SapoTorreEquipo torre;
+    private bool apoyoTorre;
+    private float gravedadAntesTorre;
+    private Vector2 ultimoDestino;
+    private float reservaHasta;
+    public Collider2D Cuerpo => cuerpoCollider;
+    public bool EnTorre => torre != null;
+    public bool ApoyadoEnTorre => torre != null && apoyoTorre;
+    public bool TieneReserva => Time.time < reservaHasta;
+    public Vector2 DestinoReservado => ultimoDestino;
+    public float Gravedad => -Physics2D.gravity.y * rb.gravityScale;
+    public float SaltoMaximoVertical => grandeVertical;
+    public float SaltoMaximoHorizontal => grandeHorizontal;
+    public LayerMask Suelo => groundLayer;
 
     public EstadoSapo EstadoActual => estadoActual;
     public AccionSapo AccionActual => accionActual;
     public bool EstaVivo => isActiveAndEnabled && gameObject.activeInHierarchy && enemigoVida != null && !enemigoVida.EstaMuerto;
     public bool EnSuelo => sensorSuelo != null && sensorSuelo.EnSuelo && Time.time >= ignorarSueloHasta && rb.velocity.y <= 0.15f;
     public bool AtaqueEnCurso => EstaVivo && (estadoActual == EstadoSapo.Preparando || (estadoActual == EstadoSapo.EnAire && saltoOfensivo));
-    public bool PuedePrepararAtaque => inicio && EstaVivo && EnSuelo && jugador != null &&
+    public bool PuedePrepararAtaque => inicio && EstaVivo && !EnTorre && EnSuelo && jugador != null &&
         estadoActual != EstadoSapo.Preparando && estadoActual != EstadoSapo.Herido && Time.time >= siguienteSaltoPermitido &&
         Vector2.Distance(transform.position, jugador.position) <= radioAtencion;
     public Transform Jugador => jugador;
@@ -173,6 +188,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     }
     private void OnDisable()
     {
+        if (torre != null) torre.Cancelar();
         enemigoVida.OnDanoRecibido -= AlRecibirDano;
         enemigoVida.OnDerrotado -= AlMorir;
         spriteRenderer.enabled = true; spriteRenderer.color = colorOriginal;
@@ -209,6 +225,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
         if (jugador == null || rbJugador == null) BuscarJugador();
         GuardarMuestraJugador();
         ActualizarDireccionVisual();
+        if (torre != null) return;
         if (estadoActual == EstadoSapo.Herido)
         {
             if (Time.time < hastaEstado)
@@ -254,7 +271,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
         if (spriteRenderer == null) return;
         bool parpadeando = Time.time < parpadeoHasta;
         spriteRenderer.enabled = !parpadeando || Mathf.FloorToInt((Time.time - inicioParpadeo) / Mathf.Max(0.02f, tiempoParpadeo)) % 2 != 0;
-        spriteRenderer.color = estadoActual == EstadoSapo.Preparando && !parpadeando
+        spriteRenderer.color = (estadoActual == EstadoSapo.Preparando || (EnTorre && torre.Anticipando)) && !parpadeando
             ? Color.Lerp(colorOriginal, new Color(1f, 0.78f, 0.46f, colorOriginal.a), 0.45f) : colorOriginal;
     }
     private void GuardarMuestraJugador()
@@ -278,6 +295,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     private int Cantidad() => coordinacion != null ? coordinacion.CantidadGrupo : 1;
     private void EntrarRecuperacion(float pausa)
     {
+        reservaHasta = 0f;
         estadoActual = EstadoSapo.Recuperando; accionActual = AccionSapo.Esperar;
         saltoOfensivo = false; estuvoEnAire = false;
         siguienteSaltoPermitido = Time.time + pausa;
@@ -311,6 +329,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     }
     private void Lanzar(Vector2 impulso, bool ofensivo)
     {
+        reservaHasta = Time.time + 2.5f;
         rb.velocity = impulso;
         saltoOfensivo = ofensivo; estuvoEnAire = false;
         estadoActual = EstadoSapo.EnAire; ignorarSueloHasta = Time.time + 0.12f;
@@ -382,6 +401,18 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     // Compute a descending landing from gravity, jump impulse and the actual terrain below it.
     private bool PlanificarSalto(float objetivoX, TipoSalto tipo, out Vector2 impulso)
     {
+        if (PlanificarDestino(objetivoX, tipo, out impulso)) return true;
+        float lado = Mathf.Sign(objetivoX - rb.position.x);
+        if (lado == 0f) lado = 1f;
+        for (int i = 1; i <= 2; i++)
+        {
+            if (PlanificarDestino(objetivoX - lado * i * 0.85f, tipo, out impulso)) return true;
+            if (PlanificarDestino(objetivoX + lado * i * 0.85f, tipo, out impulso)) return true;
+        }
+        impulso = Vector2.zero; return false;
+    }
+    private bool PlanificarDestino(float objetivoX, TipoSalto tipo, out Vector2 impulso)
+    {
         impulso = Vector2.zero;
         float vy = tipo == TipoSalto.Pequeno ? pequenoVertical : tipo == TipoSalto.Medio ? medioVertical : grandeVertical;
         float vxMax = tipo == TipoSalto.Pequeno ? pequenoHorizontal : tipo == TipoSalto.Medio ? medioHorizontal : grandeHorizontal;
@@ -404,6 +435,8 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
         float margen = b.extents.x * 0.9f;
         if (!SueloEn(destinoX - margen, pies, maxAltura, out bordeA) || !SueloEn(destinoX + margen, pies, maxAltura, out bordeB)) return false;
         if (Mathf.Abs(bordeA.point.y - suelo.point.y) > 0.22f || Mathf.Abs(bordeB.point.y - suelo.point.y) > 0.22f) return false;
+        Vector2 aterrizaje = new Vector2(destinoX + b.center.x - rb.position.x, suelo.point.y + b.extents.y);
+        if (!SapoColisionesAliados.AterrizajeLibre(this, aterrizaje, b.size, vuelo)) return false;
         Vector2 anterior = b.center;
         for (int i = 1; i <= 7; i++)
         {
@@ -415,7 +448,34 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
             anterior = siguiente;
         }
         impulso = new Vector2(vx, vy);
+        ultimoDestino = aterrizaje;
         return true;
+    }
+
+    internal void TomarControlTorre(SapoTorreEquipo control)
+    {
+        CancelarPreparacion(); torre = control; apoyoTorre = false;
+        gravedadAntesTorre = rb.gravityScale; reservaHasta = 0f;
+        estadoActual = EstadoSapo.FormandoTorre; saltoOfensivo = false;
+        rb.velocity = new Vector2(0f, rb.velocity.y);
+    }
+    internal void SaltarEnTorre(Vector2 impulso)
+    {
+        apoyoTorre = false; rb.gravityScale = gravedadAntesTorre; rb.velocity = impulso;
+    }
+    internal void ReservarDestinoTorre(Vector2 centro) { ultimoDestino = centro; }
+    internal void ApoyarEnTorre(Vector2 posicion)
+    {
+        // Explicit support only for the intentional formation. No parenting or frozen rigidbodies.
+        apoyoTorre = true; rb.gravityScale = 0f; rb.velocity = Vector2.zero; rb.position = posicion;
+    }
+    internal void LiberarTorre(bool atacar, Vector2 impulso)
+    {
+        if (torre == null) return;
+        torre = null; apoyoTorre = false; rb.gravityScale = gravedadAntesTorre;
+        if (!EstaVivo) return;
+        if (atacar) Lanzar(impulso, true);
+        else { rb.velocity = new Vector2(0f, Mathf.Min(0f, rb.velocity.y)); EntrarRecuperacion(0.85f); }
     }
     private bool SueloEn(float x, float pies, float altura, out RaycastHit2D suelo)
     {
@@ -472,6 +532,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
         Rigidbody2D jugadorRb; Transform raiz;
         if (!ObtenerCuerpoJugador(objetivo, out jugadorRb, out raiz)) return false;
         if (IntentarProcesarPisoton(objetivo)) return false;
+        if (EnTorre) return false;
         if (estadoActual == EstadoSapo.EnAire && !saltoOfensivo)
         {
             // A harmless support/evasion hop must not get stranded on the player's head.
@@ -483,6 +544,7 @@ public class SapoEnemy : MonoBehaviour, IFiltroDanoContacto
     }
     private void AlRecibirDano(DamageInfo dano)
     {
+        if (torre != null) torre.Cancelar();
         inicioParpadeo = Time.time;
         parpadeoHasta = Time.time + cantidadParpadeos * tiempoParpadeo * 2f;
         if (procesandoPisoton) return;

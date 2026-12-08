@@ -4,7 +4,7 @@ using UnityEngine;
 [RequireComponent(typeof(AguilaEnemy))]
 public class AguilaDuoCoordinator : MonoBehaviour
 {
-    private enum EstadoPatron { Inactivo, Cooldown, Pinza, SuperGiro }
+    private enum EstadoPatron { Inactivo, Cooldown, AtaqueNormal, SuperGiro }
     private enum FaseSalidaSuperGiro { Orbitando, EsperandoTurno, Colocandose, Atacando, Terminada }
     private sealed class Salida
     {
@@ -19,29 +19,20 @@ public class AguilaDuoCoordinator : MonoBehaviour
     [Header("Tiempo entre patrones")]
     [SerializeField] private float cooldownMin = 1.2f;
     [SerializeField] private float cooldownMax = 2.2f;
-    [Header("Patron Pinza")]
-    [SerializeField] private float distanciaHostigamiento = 1.8f;
-    [SerializeField] private float velocidadHostigamiento = 6f;
-    [SerializeField] private float velocidadAtaquePinza = 10.5f;
-    [SerializeField] private float duracionHostigamiento = 1.1f;
     [Header("Patron Supergiro")]
     [SerializeField] private float radioOrbita = 2.2f;
     [SerializeField] private float velocidadAngular = 250f;
     [SerializeField] private int vueltasMinimas = 1;
     [SerializeField] private int vueltasMaximas = 3;
     [SerializeField] private float velocidadSalidaSupergiro = 12f;
-    [Header("Activacion natural del Supergiro")]
-    [SerializeField] private float distanciaMaximaInicioSuperGiro = 3.5f;
-    [SerializeField, Range(0f, 1f)] private float probabilidadSuperGiro = 0.4f;
     [Header("Salida lateral del Supergiro")]
     [SerializeField] private float distanciaPreparacionLateral = 2.8f;
     [SerializeField] private float velocidadPreparacionLateral = 7f;
     [SerializeField] private float distanciaCruceAtaque = 3f;
     [SerializeField] private float toleranciaPreparacionLateral = 0.35f;
-    [SerializeField] private float offsetAlturaAtaqueLateral;
     [Header("Ritmo y recuperacion")]
     [SerializeField, Min(0.1f)] private float retrasoEntreSalidas = 0.3f;
-    [SerializeField, Min(0.5f)] private float tiempoMaximoColocacion = 2.5f;
+    [SerializeField, Min(0.5f)] private float tiempoMaximoColocacion = 5f;
     [SerializeField, Min(5f)] private float tiempoMaximoPatron = 18f;
     [SerializeField, Min(0f)] private float velocidadDerivaOrbita = 0.85f;
 
@@ -50,13 +41,13 @@ public class AguilaDuoCoordinator : MonoBehaviour
     private EnemigoVida vida;
     private AguilaDuoCoordinator parejaCoord;
     private Transform jugador;
-    private Rigidbody2D jugadorRb;
     private EstadoPatron estadoPatron;
     private bool modoJefeActivo, combateDuoIniciadoAlgunaVez, parejaPerdidaDefinitivamente;
-    private bool colisionesIgnoradas, pinzaLanzada, primeraSalidaA = true;
-    private float timerCooldown, tiempoPatron, proximaBusqueda, timerHostigamiento, tiempoPinza;
-    private AguilaEnemy atacantePinza, hostigadorPinza;
-    private float ladoPinza;
+    private bool colisionesIgnoradas, primeraSalidaA = true;
+    private bool siguienteEsSuperGiro, siguienteNormalA = true, normalLanzado;
+    private float timerCooldown, tiempoPatron, proximaBusqueda;
+    private AguilaEnemy atacanteNormal;
+    private int picadasAntesNormal;
     private Vector2 centroSuperGiro;
     private readonly Salida salidaA = new Salida();
     private readonly Salida salidaB = new Salida();
@@ -64,6 +55,8 @@ public class AguilaDuoCoordinator : MonoBehaviour
     public bool TieneParejaValida => ParejaSigueActiva();
     public AguilaEnemy ParejaActual => ParejaSigueActiva() ? pareja : null;
     public string PatronActual => estadoPatron.ToString();
+    public AguilaEnemy AtacanteNormalActual => estadoPatron == EstadoPatron.AtaqueNormal ? atacanteNormal : null;
+    public string SiguientePatron => siguienteEsSuperGiro ? "SuperGiro" : "AtaqueNormal";
     public string FaseSalidaA => salidaA.fase.ToString();
     public string FaseSalidaB => salidaB.fase.ToString();
     private bool SoyLider => parejaCoord != null && GetInstanceID() < parejaCoord.GetInstanceID();
@@ -124,13 +117,13 @@ public class AguilaDuoCoordinator : MonoBehaviour
         {
             timerCooldown -= Time.fixedDeltaTime;
             if (timerCooldown > 0f || !AmbasDisponibles()) return;
-            if (Vector2.Distance(aguila.transform.position, pareja.transform.position) <= distanciaMaximaInicioSuperGiro && Random.value < probabilidadSuperGiro) IniciarSuperGiro();
-            else IniciarPinza();
+            if (siguienteEsSuperGiro) IniciarSuperGiro();
+            else IniciarAtaqueNormal();
             return;
         }
         tiempoPatron += Time.fixedDeltaTime;
         if (tiempoPatron > tiempoMaximoPatron) { CancelarPatron(); return; }
-        if (estadoPatron == EstadoPatron.Pinza) ActualizarPinza();
+        if (estadoPatron == EstadoPatron.AtaqueNormal) ActualizarAtaqueNormal();
         else if (estadoPatron == EstadoPatron.SuperGiro) ActualizarSuperGiro();
     }
 
@@ -139,7 +132,6 @@ public class AguilaDuoCoordinator : MonoBehaviour
         var go = GameObject.FindGameObjectWithTag("Player");
         if (go == null) return;
         jugador = go.transform;
-        jugadorRb = go.GetComponent<Rigidbody2D>();
     }
     private void BuscarPareja()
     {
@@ -184,9 +176,11 @@ public class AguilaDuoCoordinator : MonoBehaviour
         modoJefeActivo = false;
         estadoPatron = EstadoPatron.Inactivo;
         parejaPerdidaDefinitivamente |= definitivo;
-        atacantePinza = hostigadorPinza = null;
+        atacanteNormal = null;
+        normalLanzado = siguienteEsSuperGiro = false;
+        siguienteNormalA = true;
         salidaA.fase = salidaB.fase = FaseSalidaSuperGiro.Terminada;
-        tiempoPatron = tiempoPinza = timerHostigamiento = 0f;
+        tiempoPatron = 0f;
         colisionesIgnoradas = false;
     }
     private static void RecuperarIndividual(AguilaEnemy objetivo, bool persistente)
@@ -220,60 +214,52 @@ public class AguilaDuoCoordinator : MonoBehaviour
     }
     private void CancelarPatron()
     {
+        RegistrarPicadaNormal();
+        if (atacanteNormal != null && atacanteNormal.EstaViva) atacanteNormal.CancelarAtaqueNormalCoordinado();
+        atacanteNormal = null;
         if (aguila != null && aguila.EstaViva && aguila.EstaBajoControlDuo) aguila.SalirDeControlDuo();
         if (pareja != null && pareja.EstaViva && pareja.EstaBajoControlDuo) pareja.SalirDeControlDuo();
         salidaA.fase = salidaB.fase = FaseSalidaSuperGiro.Terminada;
         EntrarCooldown();
     }
 
-    private void IniciarPinza()
+    private void IniciarAtaqueNormal()
     {
         if (!AmbasDisponibles()) { EntrarCooldown(); return; }
-        estadoPatron = EstadoPatron.Pinza;
-        tiempoPatron = tiempoPinza = 0f;
-        pinzaLanzada = false;
-        primeraSalidaA = !primeraSalidaA;
-        atacantePinza = primeraSalidaA ? aguila : pareja;
-        hostigadorPinza = primeraSalidaA ? pareja : aguila;
-        ladoPinza = atacantePinza.transform.position.x < jugador.position.x ? -1f : 1f;
-        atacantePinza.IniciarHostigamientoDuo(PuntoLateral(ladoPinza) + Vector2.up * 1.1f, velocidadPreparacionLateral * 0.8f);
-        hostigadorPinza.IniciarHostigamientoDuo(PuntoCobertura(), velocidadHostigamiento);
+        atacanteNormal = siguienteNormalA ? aguila : pareja;
+        picadasAntesNormal = atacanteNormal.PicadasRealizadas;
+        normalLanzado = false;
+        if (!atacanteNormal.PrepararAtaqueNormalCoordinado()) { atacanteNormal = null; EntrarCooldown(); return; }
+        estadoPatron = EstadoPatron.AtaqueNormal;
+        tiempoPatron = 0f;
     }
-    private Vector2 PuntoCobertura()
+    private void RegistrarPicadaNormal()
     {
-        return new Vector2(jugador.position.x - ladoPinza * distanciaHostigamiento,
-            Mathf.Max(jugador.position.y + 2.6f, hostigadorPinza.AlturaBaseY) + Mathf.Sin(Time.time * 1.2f) * 0.15f);
+        if (estadoPatron != EstadoPatron.AtaqueNormal || normalLanzado || atacanteNormal == null ||
+            atacanteNormal.PicadasRealizadas <= picadasAntesNormal) return;
+        // Advance only after a real launch: a cancelled wind-up retries the same eagle.
+        normalLanzado = true;
+        siguienteEsSuperGiro = true;
+        siguienteNormalA = !siguienteNormalA;
     }
-    private void ActualizarPinza()
+    private void ActualizarAtaqueNormal()
     {
-        tiempoPinza += Time.fixedDeltaTime;
-        if (!pinzaLanzada)
+        RegistrarPicadaNormal();
+        if (atacanteNormal == null || !atacanteNormal.EstaViva) { CancelarPatron(); return; }
+        var estado = atacanteNormal.EstadoActual;
+        if (estado != AguilaEnemy.EstadoAguila.PreparandoPicada && estado != AguilaEnemy.EstadoAguila.Picada)
         {
-            if (!atacantePinza.EstaBajoControlDuo || !atacantePinza.PuedeSerDirigidaPorPareja) { CancelarPatron(); return; }
-            Vector2 punto = PuntoLateral(ladoPinza) + Vector2.up * 1.1f;
-            atacantePinza.ActualizarDestinoHostigamientoDuo(punto);
-            if (tiempoPinza > 0.25f && (Vector2.Distance(atacantePinza.transform.position, punto) < 0.6f || tiempoPinza > 1.25f))
-            {
-                Vector2 objetivo = PredecirJugador(0.18f);
-                Vector2 direccion = (objetivo - (Vector2)atacantePinza.transform.position).normalized;
-                atacantePinza.IniciarLanzamientoDuo(objetivo + direccion * 1.2f, velocidadAtaquePinza, false);
-                pinzaLanzada = true;
-                timerHostigamiento = duracionHostigamiento;
-            }
+            atacanteNormal = null;
+            EntrarCooldown();
         }
-        else
-        {
-            timerHostigamiento -= Time.fixedDeltaTime;
-            if (timerHostigamiento <= 0f && hostigadorPinza.EstaBajoControlDuo) hostigadorPinza.SalirDeControlDuo();
-        }
-        hostigadorPinza.ActualizarDestinoHostigamientoDuo(PuntoCobertura());
-        if (pinzaLanzada && !atacantePinza.EstaBajoControlDuo && !hostigadorPinza.EstaBajoControlDuo) EntrarCooldown();
     }
 
     private void IniciarSuperGiro()
     {
         if (!AmbasDisponibles()) { EntrarCooldown(); return; }
         estadoPatron = EstadoPatron.SuperGiro;
+        siguienteEsSuperGiro = false;
+        atacanteNormal = null;
         tiempoPatron = 0f;
         primeraSalidaA = !primeraSalidaA;
         Vector2 a = aguila.transform.position, b = pareja.transform.position;
@@ -324,6 +310,7 @@ public class AguilaDuoCoordinator : MonoBehaviour
                 objetivo.ActualizarDestinoHostigamientoDuo(salida.destino);
                 if (salida.tiempo > tiempoMaximoColocacion) { TerminarSalida(objetivo, salida); break; }
                 if (salida.tiempo >= 0.18f && Vector2.Distance(objetivo.transform.position, salida.destino) <= toleranciaPreparacionLateral &&
+                    Mathf.Abs(objetivo.transform.position.y - objetivo.AlturaAtaqueLateral) < 0.16f &&
                     (objetivo.transform.position.x - jugador.position.x) * salida.lado > 0.5f)
                 {
                     Vector2 destino = new Vector2(jugador.position.x - salida.lado * distanciaCruceAtaque, objetivo.transform.position.y);
@@ -345,17 +332,11 @@ public class AguilaDuoCoordinator : MonoBehaviour
     }
     private Vector2 PuntoLateral(float lado)
     {
-        return new Vector2(jugador.position.x + lado * distanciaPreparacionLateral, jugador.position.y + offsetAlturaAtaqueLateral);
-    }
-    private Vector2 PredecirJugador(float tiempo)
-    {
-        return (Vector2)jugador.position + (jugadorRb != null ? Vector2.ClampMagnitude(jugadorRb.velocity * tiempo, 1.2f) : Vector2.zero);
+        return new Vector2(jugador.position.x + lado * distanciaPreparacionLateral, aguila.AlturaAtaqueLateral);
     }
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, radioBuscarPareja);
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawWireSphere(transform.position, distanciaMaximaInicioSuperGiro);
     }
 }

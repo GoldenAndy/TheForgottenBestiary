@@ -32,6 +32,8 @@ public class SapoAnimacion : MonoBehaviour
     private Rigidbody2D rb;
     private Animator animator;
     private SapoSensorSuelo sensorSuelo;
+    private SapoEnemy sapo;
+    private bool apoyadoAntes;
 
     // =========================================================
     // UNITY
@@ -39,6 +41,7 @@ public class SapoAnimacion : MonoBehaviour
 
     private void Awake()
     {
+        sapo = GetComponent<SapoEnemy>();
         rb =
             GetComponent<Rigidbody2D>();
 
@@ -51,8 +54,13 @@ public class SapoAnimacion : MonoBehaviour
 
     private void Update()
     {
+        bool apoyado = sapo != null && sapo.ApoyadoEnTorre;
+        // Controlled support can stop a hop before the controller sees its descending frame.
+        // Use the existing idle clip so the formation never gets stuck in its jump pose.
+        if (apoyado && !apoyadoAntes) animator.CrossFade("Sapo_Idle", 0.06f);
+        apoyadoAntes = apoyado;
         bool enSuelo =
-            sensorSuelo.EnSuelo;
+            sensorSuelo.EnSuelo || apoyado;
 
         float velocidadVertical =
             rb.velocity.y;

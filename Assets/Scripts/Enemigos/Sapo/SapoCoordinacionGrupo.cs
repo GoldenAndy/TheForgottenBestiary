@@ -18,6 +18,8 @@ public class SapoCoordinacionGrupo : MonoBehaviour
     [SerializeField, Min(1f)] private float radioCoordinacion = 7f;
     [SerializeField, Range(1, 5)] private int maximoMiembros = 5;
     [SerializeField, Min(0.1f)] private float intervaloRecalculoGrupo = 0.25f;
+    [Header("Ataque especial de cinco")]
+    [SerializeField] private bool permitirTorre = true;
     [Header("Ritmo por equipo")]
     [SerializeField] private float duracionTurnoPinza = 1.35f;
     [SerializeField] private float duracionTurnoTriangulo = 1.20f;
@@ -80,6 +82,9 @@ public class SapoCoordinacionGrupo : MonoBehaviour
     public FaseEquipo FaseActualEquipo => equipo != null ? equipo.fase : FaseEquipo.Lectura;
     public float PresionEspadaObservada => equipo != null ? equipo.presionEspada : 0f;
     public Vector2 VelocidadJugadorObservada => equipo != null ? equipo.velocidadLeida : Vector2.zero;
+    public SapoTorreEquipo.Etapa FaseTorre => equipo != null ? equipo.torre.Fase : SapoTorreEquipo.Etapa.Inactiva;
+    public int TorresLanzadas => equipo != null ? equipo.torre.Lanzamientos : 0;
+    public bool IntentarTorre() => equipo != null && equipo.IntentarTorre();
     public bool ComparteEquipoCon(SapoCoordinacionGrupo otro) => otro != null && equipo != null && equipo == otro.equipo;
     private bool Valido => isActiveAndEnabled && sapo != null && sapo.EstaVivo;
 
@@ -108,9 +113,9 @@ public class SapoCoordinacionGrupo : MonoBehaviour
     {
         if (equipo == null) return;
         var anterior = equipo;
-        anterior.Colisiones(false);
+        anterior.torre.Cancelar();
         anterior.miembros.Remove(this); equipo = null;
-        anterior.Reconfigurar(); anterior.Colisiones(true);
+        anterior.Reconfigurar();
     }
     private void BuscarJugador()
     {
@@ -135,9 +140,9 @@ public class SapoCoordinacionGrupo : MonoBehaviour
             {
                 var miembro = e.miembros[m];
                 if (miembro != null && miembro.Valido) continue;
-                e.Colisiones(false);
+                e.torre.Cancelar();
                 if (miembro != null) miembro.equipo = null;
-                e.miembros.RemoveAt(m); e.Reconfigurar(); e.Colisiones(true);
+                e.miembros.RemoveAt(m); e.Reconfigurar();
             }
             if (e.miembros.Count == 0) equipos.RemoveAt(i);
         }
@@ -172,6 +177,7 @@ public class SapoCoordinacionGrupo : MonoBehaviour
         // Keep membership stable through jumps, then split only members that actually leave the area.
         foreach (var e in equipos.ToArray())
         {
+            if (e.torre.Activa) continue;
             for (int i = e.miembros.Count - 1; i > 0; i--)
             {
                 bool cerca = true;
@@ -192,15 +198,14 @@ public class SapoCoordinacionGrupo : MonoBehaviour
         for (int i = 0; i < equipos.Count; i++)
         {
             var a = equipos[i];
-            if (a.ContarAtaques() > 0) continue;
+            if (a.ContarAtaques() > 0 || a.torre.Activa) continue;
             for (int j = equipos.Count - 1; j > i; j--)
             {
                 var b = equipos[j];
-                if (b.ContarAtaques() > 0 || !EquiposCompatibles(a, b)) continue;
-                a.Colisiones(false); b.Colisiones(false);
+                if (b.ContarAtaques() > 0 || b.torre.Activa || !EquiposCompatibles(a, b)) continue;
                 foreach (var m in b.miembros) { a.miembros.Add(m); m.equipo = a; }
                 b.miembros.Clear(); equipos.RemoveAt(j);
-                a.Reconfigurar(); a.Colisiones(true);
+                a.Reconfigurar();
             }
         }
     }
@@ -223,6 +228,10 @@ public class SapoCoordinacionGrupo : MonoBehaviour
         public Vector2 velocidadLeida;
         public float presionEspada;
         public int ronda;
+        public readonly SapoTorreEquipo torre = new SapoTorreEquipo();
+        private float proximaTorre = Time.time + Random.Range(7f, 11f);
+        private bool reuniendoTorre;
+        private float reunionDesde;
         private float proximoAtaque, hastaFase, ultimaEvasion = -100f, ultimaReposicion = -100f;
         private float finEspada = -100f;
         private float ultimoAvance;
@@ -234,19 +243,21 @@ public class SapoCoordinacionGrupo : MonoBehaviour
         { int n = 0; foreach (var m in miembros) if (m.Valido && m.sapo.AtaqueEnCurso) n++; return n; }
         private int ContarEnAire()
         { int n = 0; foreach (var m in miembros) if (m.Valido && !m.sapo.EnSuelo) n++; return n; }
-        public bool PuedeOfensiva => fase == FaseEquipo.Presion && Time.time >= proximoAtaque && ContarAtaques() < (miembros.Count < 4 ? 1 : 2);
+        public bool PuedeOfensiva => !torre.Activa && !reuniendoTorre && fase == FaseEquipo.Presion && Time.time >= proximoAtaque && ContarAtaques() < (miembros.Count < 4 ? 1 : 2);
         public bool PuedeParticipar(SapoCoordinacionGrupo miembro) => PuedeOfensiva && !usados.Contains(miembro);
-        public void Colisiones(bool ignorar)
+        public bool IntentarTorre()
         {
-            for (int i = 0; i < miembros.Count; i++) for (int j = i + 1; j < miembros.Count; j++)
-            {
-                if (miembros[i] == null || miembros[j] == null) continue;
-                var a = miembros[i].GetComponent<Collider2D>(); var b = miembros[j].GetComponent<Collider2D>();
-                if (a != null && b != null) Physics2D.IgnoreCollision(a, b, ignorar);
-            }
+            if (miembros.Count != 5 || torre.Activa) return false;
+            var grupo = new List<SapoEnemy>();
+            foreach (var m in miembros) { if (!m.permitirTorre) return false; grupo.Add(m.sapo); }
+            bool inicio = torre.IntentarIniciar(grupo, miembros[0].jugador);
+            if (inicio) proximaTorre = Time.time + Random.Range(24f, 32f);
+            return inicio;
         }
         public void Reconfigurar()
         {
+            torre.Cancelar();
+            reuniendoTorre = false;
             usados.Clear(); ataquesRonda = 0;
             foreach (var m in miembros) m.sapo.CancelarPreparacion();
             AsignarRoles(); fase = FaseEquipo.Lectura;
@@ -277,6 +288,32 @@ public class SapoCoordinacionGrupo : MonoBehaviour
             var lector = miembros[0];
             if (lector.jugador == null) lector.BuscarJugador();
             if (lector.jugador == null) return;
+            if (torre.Activa)
+            {
+                torre.Tick();
+                if (!torre.Activa)
+                {
+                    fase = FaseEquipo.Respiro; hastaFase = Time.time + 1.4f;
+                    proximoAtaque = hastaFase; ultimoAvance = Time.time;
+                }
+                foreach (var m in miembros) m.PublicarEstado(fase);
+                return;
+            }
+            if (miembros.Count == 5 && fase == FaseEquipo.Respiro && Time.time >= proximaTorre && !reuniendoTorre)
+            {
+                proximaTorre = Time.time + Random.Range(7f, 11f);
+                bool permitida = true; foreach (var m in miembros) permitida &= m.permitirTorre;
+                if (permitida && Random.value < 0.65f) { reuniendoTorre = true; reunionDesde = Time.time; }
+            }
+            if (reuniendoTorre)
+            {
+                // Reserve a shared quiet window: support hops cannot perpetually starve the special.
+                if (ContarEnAire() == 0 && ContarAtaques() == 0 && IntentarTorre())
+                { reuniendoTorre = false; return; }
+                if (Time.time - reunionDesde < 3f)
+                { foreach (var m in miembros) m.PublicarEstado(fase); return; }
+                reuniendoTorre = false; fase = FaseEquipo.Respiro; hastaFase = Time.time + 0.8f;
+            }
             Vector2 v = lector.rbJugador != null ? lector.rbJugador.velocity : Vector2.zero;
             velocidadLeida = Vector2.Lerp(velocidadLeida, v, 1f - Mathf.Exp(-Time.fixedDeltaTime / 0.3f));
             bool espadaActiva = lector.espada != null && lector.espada.EstaActiva;
@@ -345,8 +382,8 @@ public class SapoCoordinacionGrupo : MonoBehaviour
                 n == 3 ? elegido.duracionTurnoTriangulo * 0.72f : n == 4 ? elegido.duracionOleada * 0.60f : elegido.duracionOleada * 0.46f;
             proximoAtaque = Time.time + Mathf.Max(0.5f, intervalo) + Random.Range(0.03f, 0.12f);
         }
-        public bool PuedeEvadir() => Time.time - ultimaEvasion >= 0.85f && ContarEnAire() < (miembros.Count >= 4 ? 3 : 2);
-        public bool PuedeReposicionar() => Time.time - ultimaReposicion >= 0.55f && ContarEnAire() < (miembros.Count >= 4 ? 3 : 2);
+        public bool PuedeEvadir() => !torre.Activa && !reuniendoTorre && Time.time - ultimaEvasion >= 0.85f && ContarEnAire() < (miembros.Count >= 4 ? 3 : 2);
+        public bool PuedeReposicionar() => !torre.Activa && !reuniendoTorre && Time.time - ultimaReposicion >= 0.55f && ContarEnAire() < (miembros.Count >= 4 ? 3 : 2);
         public void Evasion() { ultimaEvasion = Time.time; }
         public void Reposicion() { ultimaReposicion = Time.time; }
     }
