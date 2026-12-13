@@ -94,10 +94,8 @@ public class PlayerVida : MonoBehaviour, IDamageable
 
         if (playerStats.Health <= 0f)
         {
-            if (AudioManager.Instance != null && sonidoMuerte != null)
-            {
-                AudioManager.Instance.ReproducirSFX(sonidoMuerte);
-            }
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.SonidoJugadorMuerte(sonidoMuerte);
 
             Morir();
             return;
@@ -107,10 +105,8 @@ public class PlayerVida : MonoBehaviour, IDamageable
         // DAÑO NORMAL
         // =====================================================
 
-        if (AudioManager.Instance != null && sonidoDano != null)
-        {
-            AudioManager.Instance.ReproducirSFX(sonidoDano);
-        }
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.SonidoJugadorDano(sonidoDano);
 
         if (movimiento != null)
         {
@@ -213,6 +209,7 @@ public class PlayerVida : MonoBehaviour, IDamageable
         if (!string.IsNullOrWhiteSpace(nombreEscenaGameOver) &&
             Application.CanStreamedLevelBeLoaded(nombreEscenaGameOver))
         {
+            BestiaryProgress.RollbackAfterDeath(SceneManager.GetActiveScene().name);
             Time.timeScale = 1f;
             SceneManager.LoadScene(nombreEscenaGameOver);
         }

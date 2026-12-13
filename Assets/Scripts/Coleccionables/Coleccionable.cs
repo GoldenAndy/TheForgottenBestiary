@@ -24,13 +24,8 @@ public class Coleccionable : MonoBehaviour
                 vidaQueRecupera
             );
 
-            if (AudioManager.Instance != null &&
-                sonidoRecoger != null)
-            {
-                AudioManager.Instance.ReproducirSFX(
-                    sonidoRecoger
-                );
-            }
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.SonidoCereza(sonidoRecoger);
 
             Destroy(gameObject);
         }

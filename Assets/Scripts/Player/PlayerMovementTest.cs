@@ -563,13 +563,8 @@ public class PlayerMovementTest : MonoBehaviour
             coyoteTimeCounter = 0f;
 
             // SONIDO DE SALTO
-            if (AudioManager.Instance != null &&
-                sonidoSalto != null)
-            {
-                AudioManager.Instance.ReproducirSFX(
-                    sonidoSalto
-                );
-            }
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.SonidoSalto(sonidoSalto);
         }
 
         if (Input.GetKeyUp(KeyCode.X) &&
@@ -596,13 +591,8 @@ public class PlayerMovementTest : MonoBehaviour
                 minimumAttackTime;
 
             // SONIDO DEL MOVIMIENTO DE ESPADA
-            if (AudioManager.Instance != null &&
-                sonidoAtaque != null)
-            {
-                AudioManager.Instance.ReproducirSFX(
-                    sonidoAtaque
-                );
-            }
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.SonidoEspada(sonidoAtaque);
         }
 
         if (!canInterruptAttack)

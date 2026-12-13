@@ -38,13 +38,8 @@ public class DiamanteColeccionable : MonoBehaviour
         // SONIDO
         // =====================================================
 
-        if (AudioManager.Instance != null &&
-            sonidoRecoger != null)
-        {
-            AudioManager.Instance.ReproducirSFX(
-                sonidoRecoger
-            );
-        }
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.SonidoGema(sonidoRecoger);
 
 
         // =====================================================

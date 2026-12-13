@@ -27,6 +27,7 @@ public sealed class BestiaryJournalView
 [DisallowMultipleComponent]
 public sealed class BestiaryJournal : MonoBehaviour
 {
+    private const float SlimePortraitScale = 2.5f;
     [SerializeField] private BestiaryCatalog catalog;
     [SerializeField] private BestiaryJournalView view = new BestiaryJournalView();
     private static BestiaryJournal instance;
@@ -131,6 +132,7 @@ public sealed class BestiaryJournal : MonoBehaviour
         previousCursorVisible = Cursor.visible;
         ownsPause = true;
         isOpen = true;
+        if (AudioManager.Instance != null) AudioManager.Instance.SonidoBestiario();
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -182,6 +184,7 @@ public sealed class BestiaryJournal : MonoBehaviour
         view.entryPage.SetActive(!letter && unlocked);
         view.letterBody.text = catalog.openingLetter;
         view.portrait.sprite = null;
+        view.portrait.rectTransform.localScale = Vector3.one;
         if (entry != null)
         {
             // A sealed page contains no enemy image, statistics, lore or kill counter.
@@ -192,6 +195,8 @@ public sealed class BestiaryJournal : MonoBehaviour
                 view.entryName.text = entry.speciesName;
                 view.entryEpithet.text = entry.epithet;
                 view.portrait.sprite = entry.portrait;
+                if (entry.species == BestiarySpecies.Slime || entry.species == BestiarySpecies.MurcielagoUmbrio)
+                    view.portrait.rectTransform.localScale = Vector3.one * SlimePortraitScale;
                 view.habitat.text = entry.habitat;
                 view.description.text = entry.description;
                 view.fieldNotes.text = entry.fieldNotes;

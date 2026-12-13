@@ -204,6 +204,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   vidaMaxima: 4
   destruirAlMorir: 1
+  retrasoDestruccion: 0
 --- !u!114 &1389868530043372907
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -402,8 +403,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 92bf96a9a7f0fb447aea1e24021dd96c, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &2937074570211943919
 GameObject:
   m_ObjectHideFlags: 0

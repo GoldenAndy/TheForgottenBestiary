@@ -238,6 +238,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   vidaMaxima: 3
   destruirAlMorir: 1
+  retrasoDestruccion: 0
 --- !u!114 &962003761567632452
 MonoBehaviour:
   m_ObjectHideFlags: 0

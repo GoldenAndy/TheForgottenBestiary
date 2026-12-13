@@ -9,6 +9,8 @@ public class PortalFinal : MonoBehaviour
     {
         if (collision.CompareTag("Player"))
         {
+            if (SceneManager.GetActiveScene().name == "Nivel_1" && nombreEscena == "Nivel_2")
+                BestiaryProgress.CommitLevel1();
             SceneManager.LoadScene(nombreEscena);
         }
     }

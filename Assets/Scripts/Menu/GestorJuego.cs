@@ -8,6 +8,7 @@ public class GestorJuego : MonoBehaviour
     [SerializeField] private GameObject panelPausa;
 
     private bool estaPausado = false;
+    private bool derrotaActivada;
 
     private void Start()
     {
@@ -56,6 +57,9 @@ public class GestorJuego : MonoBehaviour
 
     public void ActivarDerrota()
     {
+        if (derrotaActivada) return;
+        derrotaActivada = true;
+        BestiaryProgress.RollbackAfterDeath(SceneManager.GetActiveScene().name);
         if (panelDerrota != null)
         {
             panelDerrota.SetActive(true);
@@ -65,6 +69,11 @@ public class GestorJuego : MonoBehaviour
 
     public void ActivarVictoria()
     {
+        if (derrotaActivada) return;
+        if (panelVictoria != null && panelVictoria.activeSelf) return;
+        if (AudioManager.Instance != null) AudioManager.Instance.SonidoVictoria();
+        if (SceneManager.GetActiveScene().name == "Nivel_1")
+            BestiaryProgress.CommitLevel1();
         if (panelVictoria != null)
         {
             panelVictoria.SetActive(true);
@@ -80,6 +89,8 @@ public class GestorJuego : MonoBehaviour
 
     public void CargarSiguienteNivel(string nombreEscena)
     {
+        if (SceneManager.GetActiveScene().name == "Nivel_1" && nombreEscena == "Nivel_2")
+            BestiaryProgress.CommitLevel1();
         Time.timeScale = 1f; // Reactiva el tiempo antes de cambiar de nivel
         SceneManager.LoadScene(nombreEscena);
     }

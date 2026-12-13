@@ -67,3 +67,53 @@ MonoBehaviour:
       lanzada, mantiene su trayectoria: no te cruces bajo ella. Cada golpe que conectes
       puede herirla.'
     grandfatherNote: 'No mires sus garras: aprende a leer su vuelo.'
+  - species: 3
+    speciesName: Slime
+    epithet: Acechador viscoso
+    defeatsRequired: 1
+    portrait: {fileID: 8793639957104055765, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    portraitFrames:
+    - {fileID: 8793639957104055765, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 6084859605308855041, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 8603369663158992956, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: -5906421172241655209, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 5704420531145803721, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: -148617073940163930, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 4729606205655721961, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: -2073685336235588006, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 512795395688303107, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 5667770778836351527, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: -1480364998338425778, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: -189419392851352084, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 2253685004373748758, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    - {fileID: 275251749332817211, guid: df6e574b84354394e8f320364f10d595, type: 3}
+    habitat: Suelo del bosque
+    description: Patrulla los claros y persigue a quien se acerca. Antes de embestir,
+      se detiene un instante para advertir su ataque.
+    fieldNotes: "Al\xE9jate durante el aviso y responde con la espada despu\xE9s
+      de la embestida. Solo hace da\xF1o mientras se lanza."
+    grandfatherNote: "Hasta la criatura m\xE1s peque\xF1a merece una p\xE1gina en
+      este libro."
+  - species: 4
+    speciesName: "Murci\xE9lago umbr\xEDo"
+    epithet: "Se\xF1or de los ecos"
+    defeatsRequired: 1
+    portrait: {fileID: 5352286359449648278, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    portraitFrames:
+    - {fileID: 5352286359449648278, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 6843129032921346866, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: -577472684307798074, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: -7030490577846672973, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 7551582495221066229, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 7052353571005762725, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 5571602402917622367, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: -46468130576277366, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 6967819863540319931, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: -2124115683389910881, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    - {fileID: 6625348985452500428, guid: ae2c84d4e78e8a243a715eebb536dcfc, type: 3}
+    habitat: "Cielos del bosque umbr\xEDo"
+    description: "Aparece tras derrotar a diez murci\xE9lagos comunes. Desciende
+      desde lo alto y alterna picados, barridos y oleadas de ecos."
+    fieldNotes: "Sus embestidas se anuncian antes de empezar. Esquiva el ataque y
+      golp\xE9alo durante su recuperaci\xF3n; cinco golpes certeros bastan."
+    grandfatherNote: "Hasta la sombra m\xE1s grande deja una historia al caer."

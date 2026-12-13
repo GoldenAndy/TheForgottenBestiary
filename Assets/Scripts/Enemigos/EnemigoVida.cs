@@ -6,6 +6,7 @@ public class EnemigoVida : MonoBehaviour, IDamageable
     [Header("Vida")]
     [SerializeField] private int vidaMaxima = 3;
     [SerializeField] private bool destruirAlMorir = true;
+    [SerializeField, Min(0f)] private float retrasoDestruccion;
 
     public event Action<DamageInfo> OnDanoRecibido;
     public event Action<DamageInfo> OnDerrotado;
@@ -15,6 +16,7 @@ public class EnemigoVida : MonoBehaviour, IDamageable
     private bool estaMuerto;
 
     public int VidaActual => vidaActual;
+    public int VidaMaxima => vidaMaxima;
     public bool EstaMuerto => estaMuerto;
 
     private void Awake()
@@ -40,6 +42,15 @@ public class EnemigoVida : MonoBehaviour, IDamageable
         // =====================================================
 
         vidaActual -= damageInfo.dano;
+
+        if (AudioManager.Instance != null)
+        {
+            if (damageInfo.atacante != null &&
+                damageInfo.atacante.GetComponentInParent<PlayerMovementTest>() != null)
+                AudioManager.Instance.SonidoImpactoEspada();
+            if (vidaActual <= 0) AudioManager.Instance.SonidoEnemigoMuerte();
+            else AudioManager.Instance.SonidoEnemigoDano();
+        }
 
         Debug.Log(
             $"{gameObject.name} recibió {damageInfo.dano} de daño. " +
@@ -105,7 +116,7 @@ public class EnemigoVida : MonoBehaviour, IDamageable
 
         if (destruirAlMorir)
         {
-            Destroy(gameObject);
+            Destroy(gameObject, retrasoDestruccion);
         }
         else
         {

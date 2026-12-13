@@ -19,9 +19,11 @@ public sealed class PlayerPrefsBestiaryStore : IBestiaryProgressStore
     public void Save() => PlayerPrefs.Save();
 }
 
-/// <summary>Only confirmed defeats reach this service. Progress survives scene reloads and deaths.</summary>
+/// <summary>Only confirmed defeats count. Death restores the last completed level's snapshot.</summary>
 public static class BestiaryProgress
 {
+    private const string CheckpointPrefix = "checkpoint.";
+    private const string CheckpointValidKey = "checkpoint.valid";
     private static IBestiaryProgressStore store = new PlayerPrefsBestiaryStore();
     private static readonly Dictionary<BestiarySpecies, int> counts = new Dictionary<BestiarySpecies, int>();
     public static event Action<BestiarySpecies, int> DefeatRecorded;
@@ -42,6 +44,8 @@ public static class BestiaryProgress
             case BestiarySpecies.Murcielago: return "bat";
             case BestiarySpecies.Sapo: return "frog";
             case BestiarySpecies.Aguila: return "eagle";
+            case BestiarySpecies.Slime: return "slime";
+            case BestiarySpecies.MurcielagoUmbrio: return "shadow_bat";
             default: throw new ArgumentOutOfRangeException(nameof(species));
         }
     }
@@ -74,6 +78,47 @@ public static class BestiaryProgress
         store.Write(SaveKey(species), count);
         store.Save();
         DefeatRecorded?.Invoke(species, count);
+    }
+
+    /// <summary>Starting from the main menu begins a fresh run and clears the old checkpoint.</summary>
+    public static void BeginNewRun()
+    {
+        foreach (BestiarySpecies species in Enum.GetValues(typeof(BestiarySpecies)))
+        {
+            counts[species] = 0;
+            store.Write(SaveKey(species), 0);
+            store.Write(CheckpointPrefix + SaveKey(species), 0);
+        }
+        store.Write(CheckpointValidKey, 0);
+        store.Save();
+    }
+
+    /// <summary>Finishing level 1 locks in every species count earned so far.</summary>
+    public static void CommitLevel1()
+    {
+        foreach (BestiarySpecies species in Enum.GetValues(typeof(BestiarySpecies)))
+            store.Write(CheckpointPrefix + SaveKey(species), Count(species));
+        store.Write(CheckpointValidKey, 1);
+        store.Save();
+    }
+
+    /// <summary>Level 1 starts over; level 2 keeps only the level 1 checkpoint.</summary>
+    public static void RollbackAfterDeath(string sceneName)
+    {
+        bool keepCheckpoint = sceneName == "Nivel_2" && store.Read(CheckpointValidKey) == 1;
+        foreach (BestiarySpecies species in Enum.GetValues(typeof(BestiarySpecies)))
+        {
+            int restored = keepCheckpoint ? Mathf.Max(0, store.Read(CheckpointPrefix + SaveKey(species))) : 0;
+            counts[species] = restored;
+            store.Write(SaveKey(species), restored);
+        }
+        if (!keepCheckpoint && sceneName == "Nivel_1")
+        {
+            foreach (BestiarySpecies species in Enum.GetValues(typeof(BestiarySpecies)))
+                store.Write(CheckpointPrefix + SaveKey(species), 0);
+            store.Write(CheckpointValidKey, 0);
+        }
+        store.Save();
     }
 
     /// <summary>Allows isolated validation and future save slots without changing the game's saved counts.</summary>

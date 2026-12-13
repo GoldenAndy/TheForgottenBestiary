@@ -19,7 +19,9 @@ public static class SapoValidation
         "Pisoton fisico con Player real", "Pisoton a alta velocidad", "Pisoton letal y bestiario",
         "Choque lateral no es pisoton", "Subida no es pisoton", "Espada no es pie",
         "Espada fisica, repeticion y bestiario", "Pausa durante preparacion", "Coordinador deshabilitado",
-        "Salto de apoyo no queda sobre el jugador", "Cinco ante espadazos continuos"
+        "Salto de apoyo no queda sobre el jugador", "Cinco ante espadazos continuos",
+        "Cinco abren con torre y alternan dos ataques normales",
+        "La torre cede a ataques normales cuando quedan cuatro"
     };
     private sealed class MemoryStore : IBestiaryProgressStore
     {
@@ -90,17 +92,17 @@ public static class SapoValidation
         Set(sword,"capasObjetivo",(LayerMask)0);
         var ground=new GameObject("Test_Ground");ground.layer=3;ground.transform.SetParent(fixture.transform);
         ground.transform.position=new Vector3(2000,49.5f,0);ground.AddComponent<BoxCollider2D>().size=new Vector2(120,1);
-        initialCount=caseIndex<5?caseIndex+1:caseIndex==5?6:caseIndex==6?10:caseIndex==7||caseIndex==25?5:caseIndex>=15&&caseIndex<=21?1:3;
+        initialCount=caseIndex<5?caseIndex+1:caseIndex==5?6:caseIndex==6?10:caseIndex==7||caseIndex>=25?5:caseIndex>=15&&caseIndex<=21?1:3;
         frogs=new SapoEnemy[initialCount];
         var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemigos/Sapo.prefab");
         float[][] positions={new[]{-3.5f},new[]{-3.4f,3.4f},new[]{-3.4f,-2.2f,2.2f},new[]{-3.4f,-2.2f,2.2f,3.4f},new[]{-3.2f,-2.1f,-1.05f,2.1f,3.2f}};
         for(int i=0;i<initialCount;i++)
         {
             var go=Object.Instantiate(prefab,fixture.transform);go.name="Frog_Test_"+i;
-            float x=initialCount<=5?positions[initialCount-1][i]:(i-(initialCount-1)*0.5f)*0.72f;
+            float x=caseIndex==26?3f+i*0.8f:initialCount<=5?positions[initialCount-1][i]:(i-(initialCount-1)*0.5f)*0.72f;
             go.transform.position=new Vector3(2000+x,50.32f,0);frogs[i]=go.GetComponent<SapoEnemy>();
             Set(frogs[i],"jugador",target.transform);Set(go.GetComponent<SapoCoordinacionGrupo>(),"jugador",target.transform);
-            Set(go.GetComponent<SapoCoordinacionGrupo>(),"permitirTorre",false); // Normal tactics have a separate attack budget from the five-member special.
+            Set(go.GetComponent<SapoCoordinacionGrupo>(),"permitirTorre",caseIndex>=26);
         }
         fixture.SetActive(true);
         swordCol.enabled=false;
@@ -144,7 +146,9 @@ public static class SapoValidation
         {
             Require(EditorApplication.isPlaying,"Play Mode permanece activo");
             float elapsed=Time.time-since;
-            if(Time.time-caseStart>40f)throw new Exception("Timeout stage="+stage+" "+StateReport());
+            if(Time.time-caseStart>(caseIndex==26?75f:40f))throw new Exception("Timeout stage="+stage+" "+StateReport());
+            if(caseIndex==26){TickTower();return;}
+            if(caseIndex==27){TickTorreTrasBaja(elapsed);return;}
             if(caseIndex<5){TickCombat(elapsed);return;}
             if(caseIndex==5||caseIndex==6)
             {
@@ -198,6 +202,47 @@ public static class SapoValidation
         Require(initialCount==1||sawRoleChange,"Roles sorteados de nuevo entre rondas");
         launches.Sort();for(int i=1;i<launches.Count;i++)Require(launches[i]-launches[i-1]>=0.38f,"Salidas escalonadas");
         Pass(total+" ataques, roles diferenciados, pausas y limite "+coords[0].LimiteAtaquesSimultaneos);
+    }
+    private static void TickTower()
+    {
+        var equipo=frogs[0].GetComponent<SapoCoordinacionGrupo>();
+        if(equipo.CantidadGrupo!=5)return;
+        int normales=frogs.Sum(f=>f.AtaquesRealizados)-equipo.TorresLanzadas*5;
+        if(stage==0)
+        {
+            Require(normales==0,"El primer ataque debe ser la torre");
+            if(equipo.FaseTorre!=SapoTorreEquipo.Etapa.Inactiva)stage=1;
+            return;
+        }
+        if(stage==1)
+        {
+            Require(normales==0,"No debe haber ataques normales antes de lanzar la primera torre");
+            if(equipo.TorresLanzadas>=1)stage=2;
+            return;
+        }
+        Require(normales<=2,"Solo dos ataques normales entre torres: "+normales);
+        if(equipo.FaseTorre!=SapoTorreEquipo.Etapa.Inactiva)
+        {
+            Require(normales==2,"La segunda torre sigue exactamente dos ataques normales: "+normales);
+            Pass("Torre inicial, dos ataques normales y nueva torre");
+        }
+    }
+    private static void TickTorreTrasBaja(float elapsed)
+    {
+        if(stage==0)
+        {
+            if(elapsed<0.8f||frogs[0].GetComponent<SapoCoordinacionGrupo>().CantidadGrupo!=5)return;
+            frogs[0].GetComponent<EnemigoVida>().RecibirDano(Damage(100));
+            stage=1;since=Time.time;
+            return;
+        }
+        var vivos=frogs.Where(f=>f!=null&&f.EstaVivo).ToArray();
+        Require(vivos.Length==4,"Quedan cuatro sapos vivos");
+        var equipo=vivos[0].GetComponent<SapoCoordinacionGrupo>();
+        Require(vivos.All(f=>f.GetComponent<SapoCoordinacionGrupo>().CantidadGrupo==4),"El equipo baja a cuatro");
+        Require(equipo.FaseTorre==SapoTorreEquipo.Etapa.Inactiva,"La torre se cancela al perder un miembro");
+        if(vivos.Sum(f=>f.AtaquesRealizados)>0)
+            Pass("El grupo de cuatro vuelve a sus ataques normales");
     }
     private static void TickLosses(float elapsed)
     {

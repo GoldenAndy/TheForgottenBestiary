@@ -1,537 +1,237 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class AudioManager : MonoBehaviour
 {
-    // =========================================================
-    // SINGLETON
-    // =========================================================
-
     public static AudioManager Instance;
-
-
-    // =========================================================
-    // AUDIO SOURCES
-    // =========================================================
 
     [Header("Audio Sources")]
     public AudioSource musicSource;
     public AudioSource sfxSource;
 
-
-    // =========================================================
-    // MÚSICA
-    // =========================================================
-
     [Header("Music")]
     public AudioClip musicaMenu;
     public AudioClip musicaJuego;
-
-
-    // =========================================================
-    // SONIDOS UI
-    // =========================================================
 
     [Header("Sonidos UI")]
     public AudioClip sonidoMover;
     public AudioClip sonidoSeleccionar;
     public AudioClip sonidoVolver;
 
+    [SerializeField, Min(0f)] private float duracionFadeMusica = 0.6f;
 
-    // =========================================================
-    // TRANSICIONES DE MÚSICA
-    // =========================================================
-
-    [Header("Transiciones de Música")]
-
-    [Tooltip(
-        "Duración del fade al cambiar de una canción a otra."
-    )]
-    [SerializeField]
-    private float duracionFadeMusica = 0.6f;
-
-
-    // =========================================================
-    // INICIO AUTOMÁTICO
-    // =========================================================
-
-    [Header("Inicio Automático")]
-
-    [Tooltip(
-        "Si está activo, este AudioManager reproducirá " +
-        "la música del menú al iniciar."
-    )]
-    [SerializeField]
-    private bool reproducirMusicaMenuAlIniciar = true;
-
-
-    // =========================================================
-    // ESTADO
-    // =========================================================
-
+    private AudioGeneralCatalog catalogo;
     private Coroutine rutinaCambioMusica;
+    private readonly HashSet<Object> combatesJefe = new HashSet<Object>();
 
+    public AudioGeneralCatalog Sonidos => catalogo;
 
-    // =========================================================
-    // AWAKE
-    // =========================================================
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ReiniciarInstancia() => Instance = null;
+
+    // Antes de cargar la primera escena, para que sus Start y sus botones ya tengan audio.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void CrearSiHaceFalta()
+    {
+        if (Instance != null || FindObjectOfType<AudioManager>() != null) return;
+        new GameObject("AudioManager").AddComponent<AudioManager>();
+    }
 
     private void Awake()
     {
-        /*
-        * Solo puede existir un AudioManager.
-        */
-        if (Instance != null &&
-            Instance != this)
+        if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
             return;
         }
 
         Instance = this;
-
-        /*
-        * AudioManager está organizado dentro de ---Audio---
-        * en el editor, pero solamente ÉL debe sobrevivir
-        * al cambio de escena.
-        *
-        * Lo sacamos de su padre antes de usar
-        * DontDestroyOnLoad.
-        */
         transform.SetParent(null);
-
         DontDestroyOnLoad(gameObject);
 
+        catalogo = Resources.Load<AudioGeneralCatalog>("Audio/AudioGeneralCatalog");
+        if (catalogo == null)
+            Debug.LogError("No se encontró Resources/Audio/AudioGeneralCatalog.", this);
 
-        // =====================================================
-        // CONFIGURAR MUSIC SOURCE
-        // =====================================================
+        if (musicSource == null) musicSource = CrearFuente("Musica", true);
+        if (sfxSource == null) sfxSource = CrearFuente("Efectos", false);
+        musicSource.loop = true;
+        musicSource.playOnAwake = false;
+        musicSource.spatialBlend = 0f;
+        sfxSource.loop = false;
+        sfxSource.playOnAwake = false;
+        sfxSource.spatialBlend = 0f;
 
-        if (musicSource != null)
+        if (catalogo != null)
         {
-            musicSource.loop = true;
-            musicSource.playOnAwake = false;
+            if (musicaMenu == null) musicaMenu = catalogo.musicaMenu;
+            if (musicaJuego == null) musicaJuego = catalogo.musicaNivel1;
+            if (sonidoMover == null) sonidoMover = catalogo.seleccionarMenu;
+            if (sonidoSeleccionar == null) sonidoSeleccionar = catalogo.seleccionarMenu;
+            if (sonidoVolver == null) sonidoVolver = catalogo.seleccionarMenu;
         }
 
-
-        // =====================================================
-        // CONFIGURAR SFX SOURCE
-        // =====================================================
-
-        if (sfxSource != null)
-        {
-            sfxSource.loop = false;
-            sfxSource.playOnAwake = false;
-        }
-    }
-
-
-    // =========================================================
-    // START
-    // =========================================================
-
-    private void Start()
-    {
         CargarVolumenes();
-
-        if (reproducirMusicaMenuAlIniciar)
-        {
-            ReproducirMusicaMenu();
-        }
+        SceneManager.sceneLoaded += AlCargarEscena;
     }
 
-
-    // =========================================================
-    // MÚSICA DEL MENÚ
-    // =========================================================
-
-    public void ReproducirMusicaMenu()
+    private AudioSource CrearFuente(string nombre, bool repetir)
     {
-        ReproducirMusica(
-            musicaMenu
-        );
+        var objeto = new GameObject(nombre);
+        objeto.transform.SetParent(transform, false);
+        var fuente = objeto.AddComponent<AudioSource>();
+        fuente.playOnAwake = false;
+        fuente.loop = repetir;
+        fuente.spatialBlend = 0f;
+        return fuente;
     }
 
+    private void OnDestroy()
+    {
+        if (Instance != this) return;
+        SceneManager.sceneLoaded -= AlCargarEscena;
+        Instance = null;
+    }
 
-    // =========================================================
-    // MÚSICA DEL JUEGO
-    // =========================================================
+    private void AlCargarEscena(Scene escena, LoadSceneMode modo)
+    {
+        combatesJefe.Clear();
+        if (escena.name == "MainMenu") ReproducirMusicaMenu();
+        else if (escena.name == "Nivel_1" || escena.name == "Nivel_2") ReproducirMusicaJuego();
+        else DetenerMusica();
+    }
+
+    public void ReproducirMusicaMenu() => ReproducirMusica(musicaMenu);
 
     public void ReproducirMusicaJuego()
     {
-        ReproducirMusica(
-            musicaJuego
-        );
+        if (combatesJefe.Count > 0) return;
+        string escena = SceneManager.GetActiveScene().name;
+        AudioClip clip = escena == "Nivel_2" ? catalogo?.musicaNivel2 : musicaJuego;
+        ReproducirMusica(clip);
     }
 
-
-    // =========================================================
-    // REPRODUCIR CUALQUIER MÚSICA
-    // =========================================================
-
-    public void ReproducirMusica(
-        AudioClip clip,
-        bool usarFade = true)
+    public void ComenzarMusicaJefe(Object combate)
     {
-        if (clip == null ||
-            musicSource == null)
-        {
-            return;
-        }
+        if (combate == null) return;
+        combatesJefe.Add(combate);
+        ReproducirMusica(catalogo?.musicaJefe);
+    }
 
+    public void FinalizarMusicaJefe(Object combate)
+    {
+        if (combate == null) return;
+        combatesJefe.Remove(combate);
+        if (combatesJefe.Count == 0) ReproducirMusicaJuego();
+    }
 
-        /*
-         * Si exactamente esa canción ya está sonando,
-         * no hacemos nada.
-         */
-        if (musicSource.clip == clip &&
-            musicSource.isPlaying)
-        {
-            return;
-        }
-
-
-        /*
-         * Si había un cambio de música anterior
-         * en proceso, lo cancelamos.
-         */
+    public void ReproducirMusica(AudioClip clip, bool usarFade = true)
+    {
+        if (clip == null || musicSource == null) return;
         if (rutinaCambioMusica != null)
         {
-            StopCoroutine(
-                rutinaCambioMusica
-            );
-
+            StopCoroutine(rutinaCambioMusica);
             rutinaCambioMusica = null;
         }
-
-
-        // =====================================================
-        // CAMBIO CON FADE
-        // =====================================================
-
-        if (usarFade &&
-            duracionFadeMusica > 0f)
+        if (musicSource.clip == clip && musicSource.isPlaying)
         {
-            rutinaCambioMusica =
-                StartCoroutine(
-                    CambiarMusicaConFade(
-                        clip
-                    )
-                );
-
+            musicSource.volume = ObtenerVolumenMusica();
             return;
         }
 
-
-        // =====================================================
-        // CAMBIO INMEDIATO
-        // =====================================================
-
-        musicSource.Stop();
-
-        musicSource.clip =
-            clip;
-
-        musicSource.volume =
-            ObtenerVolumenMusica();
-
-        musicSource.loop = true;
-
-        musicSource.Play();
+        if (usarFade && duracionFadeMusica > 0f && musicSource.isPlaying)
+            rutinaCambioMusica = StartCoroutine(CambiarMusicaConFade(clip));
+        else
+        {
+            musicSource.Stop();
+            musicSource.clip = clip;
+            musicSource.volume = ObtenerVolumenMusica();
+            musicSource.Play();
+        }
     }
 
-
-    // =========================================================
-    // CAMBIO DE MÚSICA CON FADE
-    // =========================================================
-
-    private IEnumerator CambiarMusicaConFade(
-        AudioClip nuevaMusica)
+    private IEnumerator CambiarMusicaConFade(AudioClip nuevaMusica)
     {
-        float volumenObjetivo =
-            ObtenerVolumenMusica();
-
-
-        // =====================================================
-        // FADE OUT
-        // =====================================================
-
-        if (musicSource.isPlaying)
+        float inicial = musicSource.isPlaying ? musicSource.volume : 0f;
+        float tiempo = 0f;
+        while (musicSource.isPlaying && tiempo < duracionFadeMusica)
         {
-            float volumenInicial =
-                musicSource.volume;
-
-            float tiempo = 0f;
-
-            while (tiempo <
-                   duracionFadeMusica)
-            {
-                tiempo +=
-                    Time.unscaledDeltaTime;
-
-                float porcentaje =
-                    Mathf.Clamp01(
-                        tiempo /
-                        duracionFadeMusica
-                    );
-
-                musicSource.volume =
-                    Mathf.Lerp(
-                        volumenInicial,
-                        0f,
-                        porcentaje
-                    );
-
-                yield return null;
-            }
-        }
-
-
-        // =====================================================
-        // CAMBIAR CLIP
-        // =====================================================
-
-        musicSource.Stop();
-
-        musicSource.clip =
-            nuevaMusica;
-
-        musicSource.loop = true;
-
-        musicSource.volume = 0f;
-
-        musicSource.Play();
-
-
-        // =====================================================
-        // FADE IN
-        // =====================================================
-
-        float tiempoSubida = 0f;
-
-        while (tiempoSubida <
-               duracionFadeMusica)
-        {
-            tiempoSubida +=
-                Time.unscaledDeltaTime;
-
-            float porcentaje =
-                Mathf.Clamp01(
-                    tiempoSubida /
-                    duracionFadeMusica
-                );
-
-            musicSource.volume =
-                Mathf.Lerp(
-                    0f,
-                    volumenObjetivo,
-                    porcentaje
-                );
-
+            tiempo += Time.unscaledDeltaTime;
+            musicSource.volume = Mathf.Lerp(inicial, 0f, Mathf.Clamp01(tiempo / duracionFadeMusica));
             yield return null;
         }
 
+        musicSource.Stop();
+        musicSource.clip = nuevaMusica;
+        musicSource.volume = 0f;
+        musicSource.Play();
 
-        musicSource.volume =
-            volumenObjetivo;
-
-        rutinaCambioMusica =
-            null;
+        tiempo = 0f;
+        while (tiempo < duracionFadeMusica)
+        {
+            tiempo += Time.unscaledDeltaTime;
+            musicSource.volume = Mathf.Lerp(0f, ObtenerVolumenMusica(), Mathf.Clamp01(tiempo / duracionFadeMusica));
+            yield return null;
+        }
+        musicSource.volume = ObtenerVolumenMusica();
+        rutinaCambioMusica = null;
     }
-
-
-    // =========================================================
-    // DETENER MÚSICA
-    // =========================================================
 
     public void DetenerMusica()
     {
         if (rutinaCambioMusica != null)
         {
-            StopCoroutine(
-                rutinaCambioMusica
-            );
-
+            StopCoroutine(rutinaCambioMusica);
             rutinaCambioMusica = null;
         }
-
-        if (musicSource != null)
-        {
-            musicSource.Stop();
-        }
+        if (musicSource != null) musicSource.Stop();
     }
 
+    public void SonidoMover() => ReproducirSFX(sonidoMover, 0.35f);
+    public void SonidoSeleccionar() => ReproducirSFX(sonidoSeleccionar, 0.7f);
+    public void SonidoVolver() => ReproducirSFX(sonidoVolver, 0.55f);
+    public void SonidoSalto(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.jugadorSalto != null ? catalogo.jugadorSalto : alternativo);
+    public void SonidoEspada(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.espadaAire != null ? catalogo.espadaAire : alternativo);
+    public void SonidoImpactoEspada() => ReproducirSFX(catalogo?.espadaImpacto, 0.8f);
+    public void SonidoJugadorDano(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.jugadorDano != null ? catalogo.jugadorDano : alternativo);
+    public void SonidoJugadorMuerte(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.jugadorMuerte != null ? catalogo.jugadorMuerte : alternativo);
+    public void SonidoEnemigoDano() => ReproducirSFX(catalogo?.enemigoDano, 0.75f);
+    public void SonidoEnemigoMuerte() => ReproducirSFX(catalogo?.enemigoMuerte, 0.8f);
+    public void SonidoGema(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.recogerGema != null ? catalogo.recogerGema : alternativo);
+    public void SonidoCereza(AudioClip alternativo = null) => ReproducirSFX(catalogo != null && catalogo.recogerCereza != null ? catalogo.recogerCereza : alternativo);
+    public void SonidoBestiario() => ReproducirSFX(catalogo?.abrirBestiario, 0.7f);
+    public void SonidoVictoria() => ReproducirSFX(catalogo?.victoria);
 
-    // =========================================================
-    // SONIDOS DE INTERFAZ
-    // =========================================================
-
-    public void SonidoMover()
+    public void ReproducirSFX(AudioClip clip, float multiplicadorVolumen = 1f)
     {
-        ReproducirSFX(
-            sonidoMover
-        );
+        if (clip == null || sfxSource == null) return;
+        sfxSource.PlayOneShot(clip, Mathf.Clamp01(multiplicadorVolumen));
     }
 
-    public void SonidoSeleccionar()
+    public void CambiarVolumenMusica(float volumen)
     {
-        ReproducirSFX(
-            sonidoSeleccionar
-        );
-    }
-
-    public void SonidoVolver()
-    {
-        ReproducirSFX(
-            sonidoVolver
-        );
-    }
-
-
-    // =========================================================
-    // REPRODUCIR CUALQUIER SFX
-    // =========================================================
-
-    /*
-     * Este método ahora es PUBLIC.
-     *
-     * Eso permite hacer desde otros scripts:
-     *
-     * AudioManager.Instance.ReproducirSFX(sonidoSalto);
-     */
-    public void ReproducirSFX(
-        AudioClip clip,
-        float multiplicadorVolumen = 1f)
-    {
-        if (clip == null ||
-            sfxSource == null)
-        {
-            return;
-        }
-
-        sfxSource.PlayOneShot(
-            clip,
-            Mathf.Clamp01(
-                multiplicadorVolumen
-            )
-        );
-    }
-
-
-    // =========================================================
-    // CAMBIAR VOLUMEN MÚSICA
-    // =========================================================
-
-    public void CambiarVolumenMusica(
-        float volumen)
-    {
-        volumen =
-            Mathf.Clamp01(
-                volumen
-            );
-
-        PlayerPrefs.SetFloat(
-            "VolumenMusica",
-            volumen
-        );
-
+        volumen = Mathf.Clamp01(volumen);
+        PlayerPrefs.SetFloat("VolumenMusica", volumen);
         PlayerPrefs.Save();
-
-
-        /*
-         * Si no estamos en medio de un fade,
-         * actualizamos inmediatamente el volumen.
-         */
-        if (musicSource != null &&
-            rutinaCambioMusica == null)
-        {
-            musicSource.volume =
-                volumen;
-        }
+        if (musicSource != null && rutinaCambioMusica == null) musicSource.volume = volumen;
     }
 
-
-    // =========================================================
-    // CAMBIAR VOLUMEN SFX
-    // =========================================================
-
-    public void CambiarVolumenSFX(
-        float volumen)
+    public void CambiarVolumenSFX(float volumen)
     {
-        volumen =
-            Mathf.Clamp01(
-                volumen
-            );
-
-        PlayerPrefs.SetFloat(
-            "VolumenSFX",
-            volumen
-        );
-
+        volumen = Mathf.Clamp01(volumen);
+        PlayerPrefs.SetFloat("VolumenSFX", volumen);
         PlayerPrefs.Save();
-
-        if (sfxSource != null)
-        {
-            sfxSource.volume =
-                volumen;
-        }
+        if (sfxSource != null) sfxSource.volume = volumen;
     }
-
-
-    // =========================================================
-    // CARGAR VOLÚMENES
-    // =========================================================
 
     private void CargarVolumenes()
     {
-        float volumenMusica =
-            PlayerPrefs.GetFloat(
-                "VolumenMusica",
-                0.7f
-            );
-
-        float volumenSFX =
-            PlayerPrefs.GetFloat(
-                "VolumenSFX",
-                1f
-            );
-
-        if (musicSource != null)
-        {
-            musicSource.volume =
-                volumenMusica;
-        }
-
-        if (sfxSource != null)
-        {
-            sfxSource.volume =
-                volumenSFX;
-        }
+        musicSource.volume = ObtenerVolumenMusica();
+        sfxSource.volume = ObtenerVolumenSFX();
     }
 
-
-    // =========================================================
-    // OBTENER VOLUMEN MÚSICA
-    // =========================================================
-
-    public float ObtenerVolumenMusica()
-    {
-        return PlayerPrefs.GetFloat(
-            "VolumenMusica",
-            0.7f
-        );
-    }
-
-
-    // =========================================================
-    // OBTENER VOLUMEN SFX
-    // =========================================================
-
-    public float ObtenerVolumenSFX()
-    {
-        return PlayerPrefs.GetFloat(
-            "VolumenSFX",
-            1f
-        );
-    }
+    public float ObtenerVolumenMusica() => PlayerPrefs.GetFloat("VolumenMusica", 0.7f);
+    public float ObtenerVolumenSFX() => PlayerPrefs.GetFloat("VolumenSFX", 1f);
 }

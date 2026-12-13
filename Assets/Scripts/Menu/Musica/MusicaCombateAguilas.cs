@@ -18,20 +18,6 @@ public class MusicaCombateAguilas : MonoBehaviour
 
 
     // =========================================================
-    // MÚSICA
-    // =========================================================
-
-    [Header("Música de jefe")]
-
-    [Tooltip(
-        "Canción que sonará cuando ambas águilas " +
-        "hayan entrado en combate."
-    )]
-    [SerializeField]
-    private AudioClip musicaJefe;
-
-
-    // =========================================================
     // ESTADO
     // =========================================================
 
@@ -144,24 +130,7 @@ public class MusicaCombateAguilas : MonoBehaviour
             return;
         }
 
-        if (musicaJefe == null)
-        {
-            Debug.LogWarning(
-                "No se asignó la música del combate de águilas."
-            );
-
-            return;
-        }
-
-
-        /*
-         * ReproducirMusica usa el Fade
-         * que ya agregamos al AudioManager.
-         */
-        AudioManager.Instance.ReproducirMusica(
-            musicaJefe,
-            true
-        );
+        AudioManager.Instance.ComenzarMusicaJefe(this);
 
         Debug.Log(
             "Música de jefe de las águilas iniciada."
@@ -264,7 +233,7 @@ public class MusicaCombateAguilas : MonoBehaviour
          */
         if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.ReproducirMusicaJuego();
+            AudioManager.Instance.FinalizarMusicaJefe(this);
         }
 
 

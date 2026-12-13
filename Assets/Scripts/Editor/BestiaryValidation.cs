@@ -91,8 +91,8 @@ public static class BestiaryValidation
             journal.ShowPage(1);
             Require(view.lockedPage.activeSelf && !view.entryPage.activeSelf && view.portrait.sprite == null, "Página sellada sin retrato ni información");
             checks.Add("Bloqueo visual correcto");
-            int[] required = { 5, 10, 3 };
-            string[] prefabs = { "Murcielago", "Sapo", "Aguila" };
+            int[] required = { 5, 10, 3, 1, 1 };
+            string[] prefabs = { "Murcielago", "Sapo", "Aguila", "Slime", "MurcielagoUmbrio" };
             for (int i = 0; i < required.Length; i++)
             {
                 var entry = journal.Catalog.entries[i];
@@ -120,7 +120,7 @@ public static class BestiaryValidation
                 Require(view.entryPage.activeSelf && !view.lockedPage.activeSelf && view.portrait.sprite != null, "Información revelada");
                 checks.Add(prefabs[i] + ": daño/despawn/autoría/duplicados/umbral " + required[i] + " correctos");
             }
-            Require(BestiaryProgress.UnlockedCount(journal.Catalog) == 3, "Tres registros revelados");
+            Require(BestiaryProgress.UnlockedCount(journal.Catalog) == 5, "Cinco registros revelados");
             BestiaryProgress.UseStore(store); // Simulate cache recreation when loading a save.
             Require(BestiaryProgress.Count(BestiarySpecies.Sapo) == 10, "Recarga de progreso");
             checks.Add("Recarga de progreso correcta");

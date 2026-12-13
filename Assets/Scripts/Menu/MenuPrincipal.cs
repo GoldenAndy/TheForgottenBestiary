@@ -127,6 +127,7 @@ public class MenuPrincipal : MonoBehaviour
 
     public void Jugar()
     {
+        BestiaryProgress.BeginNewRun();
         SceneManager.LoadScene(escenaJuego);
     }
 

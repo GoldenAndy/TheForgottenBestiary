@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum BestiarySpecies { Murcielago, Sapo, Aguila }
+public enum BestiarySpecies { Murcielago, Sapo, Aguila, Slime, MurcielagoUmbrio }
 
 [Serializable]
 public sealed class BestiaryEntry

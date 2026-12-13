@@ -61,7 +61,7 @@ public static class BestiaryBuilder
         v.gameplayHint = hint.gameObject;
         v.hintButton = MakeButton(hint);
         ImageRect("Icono_Libro", hint.transform, new Vector2(-137, 0), new Vector2(29, 29), bookIcon, Gold);
-        v.hintLabel = Text("Tecla_B", hint.transform, new Vector2(13, 0), new Vector2(275, 35), "B  ·  BESTIARIO   0/3", 20, Gold, smallFont);
+        v.hintLabel = Text("Tecla_B", hint.transform, new Vector2(13, 0), new Vector2(275, 35), "B  ·  BESTIARIO   0/" + catalog.entries.Length, 20, Gold, smallFont);
 
         var toast = ImageRect("Aviso_Registro_Revelado", root.transform, new Vector2(0, -76), new Vector2(460, 78), row, Color.white, true);
         Anchor(toast.rectTransform, new Vector2(0.5f, 1));
@@ -90,21 +90,23 @@ public static class BestiaryBuilder
         Text("Cabecera", index, new Vector2(0, 275), new Vector2(470, 48), "Índice de campo", 36, Ink, titleFont);
         ImageRect("Ornamento", index, new Vector2(0, 237), new Vector2(216, 13), ornament);
         Text("Subtitulo", index, new Vector2(0, 202), new Vector2(470, 45), "El bosque aún tiene historias que contar.", 23, Muted);
-        v.indexButtons = new Button[4];
-        v.indexBackgrounds = new Image[4];
-        v.indexStates = new TMP_Text[4];
-        string[] names = { "Carta del abuelo", "Murciélago", "Sapo", "Águila" };
-        for (int i = 0; i < 4; i++)
+        int pageCount = catalog.entries.Length + 1;
+        v.indexButtons = new Button[pageCount];
+        v.indexBackgrounds = new Image[pageCount];
+        v.indexStates = new TMP_Text[pageCount];
+        int rowSpacing = pageCount > 5 ? 72 : 82;
+        int rowHeight = pageCount > 5 ? 64 : 70;
+        for (int i = 0; i < pageCount; i++)
         {
-            var background = ImageRect("Hoja_" + i, index, new Vector2(0, 126 - i * 99), new Vector2(458, 82), row, Color.white, true);
+            var background = ImageRect("Hoja_" + i, index, new Vector2(0, 145 - i * rowSpacing), new Vector2(458, rowHeight), row, Color.white, true);
             v.indexBackgrounds[i] = background;
             v.indexButtons[i] = MakeButton(background);
             Text("Numero", background.transform, new Vector2(-184, 0), new Vector2(49, 44), (i + 1).ToString("00"), 24, Muted, titleFont);
-            Text("Especie", background.transform, new Vector2(17, 14), new Vector2(330, 40), names[i], 30, Ink, titleFont);
+            Text("Especie", background.transform, new Vector2(17, 12), new Vector2(330, 36), i == 0 ? "Carta del abuelo" : catalog.entries[i - 1].speciesName, 28, Ink, titleFont);
             v.indexStates[i] = Text("Estado", background.transform, new Vector2(17, -20), new Vector2(340, 26), i == 0 ? "EL COMIENZO DE LA EXPEDICIÓN" : "PÁGINA SELLADA", 14, Muted, smallFont);
         }
-        ImageRect("Ornamento_Progreso", index, new Vector2(0, -238), new Vector2(216, 13), ornament);
-        v.completion = Text("Progreso", index, new Vector2(0, -279), new Vector2(480, 35), "0 / 3 REGISTROS REVELADOS", 18, Muted, smallFont);
+        ImageRect("Ornamento_Progreso", index, new Vector2(0, -258), new Vector2(216, 13), ornament);
+        v.completion = Text("Progreso", index, new Vector2(0, -286), new Vector2(480, 30), "0 / " + catalog.entries.Length + " REGISTROS REVELADOS", 18, Muted, smallFont);
 
         var content = Rect("Paginas_Del_Diario", pages.transform, new Vector2(315, 30), new Vector2(490, 610));
         var letter = Rect("00_Carta_Del_Abuelo", content, Vector2.zero, new Vector2(490, 610));
@@ -152,7 +154,7 @@ public static class BestiaryBuilder
 
         v.previousButton = IconButton("Hoja_Anterior", overlay.transform, new Vector2(-147, -433), square, left);
         v.nextButton = IconButton("Hoja_Siguiente", overlay.transform, new Vector2(147, -433), square, right);
-        v.pageNumber = Text("Numero_De_Hoja", overlay.transform, new Vector2(0, -433), new Vector2(220, 40), "HOJA 01 / 04", 20, Gold, smallFont);
+        v.pageNumber = Text("Numero_De_Hoja", overlay.transform, new Vector2(0, -433), new Vector2(220, 40), "HOJA 01 / " + pageCount.ToString("00"), 20, Gold, smallFont);
         Text("Controles", overlay.transform, new Vector2(0, -493), new Vector2(1000, 35), "← / →  Cambiar hoja      ·      B / Esc  Cerrar", 20, new Color32(205, 195, 173, 255), smallFont);
 
         var journal = root.GetComponent<BestiaryJournal>();
@@ -163,7 +165,7 @@ public static class BestiaryBuilder
         Object.DestroyImmediate(root);
         ConfigureEnemies();
         AssetDatabase.SaveAssets();
-        Debug.Log("Bestiario construido: carta, tres especies, sprites originales, pausa y progreso persistente.");
+        Debug.Log("Bestiario construido con " + catalog.entries.Length + " especies, pausa y progreso persistente.");
     }
 
     [MenuItem("Tools/The Forgotten Bestiary/Instalar bestiario en la escena activa")]
@@ -180,7 +182,7 @@ public static class BestiaryBuilder
     private static BestiaryCatalog CreateCatalog()
     {
         var c = AssetDatabase.LoadAssetAtPath<BestiaryCatalog>(CatalogPath);
-        if (c != null && c.entries != null && c.entries.Length > 0) return c;
+        if (c != null && c.entries != null && c.entries.Length > 0) { EnsureSlime(c); EnsureUmbrio(c); return c; }
         if (c == null) { c = ScriptableObject.CreateInstance<BestiaryCatalog>(); AssetDatabase.CreateAsset(c, CatalogPath); }
         c.openingLetter = "Mi tesoro no espera en ningún mapa.\n\nEl camino duerme en las criaturas del bosque. Aprende sus hábitos y vence su resistencia: cada encuentro devolverá la memoria a estas páginas.\n\nSolo quien revele sus secretos será digno de mi último escondite. Cuando la última hoja despierte, vuelve a leer.";
         c.entries = new[] {
@@ -188,8 +190,57 @@ public static class BestiaryBuilder
             Entry(BestiarySpecies.Sapo, "Sapo", "Guardián del sotobosque", 10, "Sapo", "Sapo_Idle", "Suelo y claros del bosque", "Alterna saltos cortos y largos para acercarse, huir y rodear a quien invade su territorio. Rara vez permanece quieto.", "La espada y el pisotón pueden herirlo. Espera su aterrizaje y cae sobre su cabeza: el rebote te permitirá ganar altura.", "Hasta el charco más pequeño guarda un guardián."),
             Entry(BestiarySpecies.Aguila, "Águila", "Centinela del dosel", 3, "Aguila", "Aguila_Idle", "Cielo y alturas del bosque", "Vigila desde el aire y se lanza en picada hacia los costados. En pareja, alterna una picada individual con un supergiro; cada águila toma su turno.", "Anticipa la picada y defiende el costado con la espada. Una vez lanzada, mantiene su trayectoria: no te cruces bajo ella. Cada golpe que conectes puede herirla.", "No mires sus garras: aprende a leer su vuelo.")
         };
+        EnsureSlime(c);
+        EnsureUmbrio(c);
         EditorUtility.SetDirty(c);
         return c;
+    }
+
+    private static void EnsureUmbrio(BestiaryCatalog catalog)
+    {
+        if (catalog.Find(BestiarySpecies.MurcielagoUmbrio) != null) return;
+        string path = "Assets/Recursos Externos/Monsters Creatures Fantasy 2/Sprites/Bat/fly.png";
+        var frames = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>()
+            .OrderBy(sprite => int.Parse(sprite.name.Substring(sprite.name.LastIndexOf('_') + 1))).ToArray();
+        if (frames.Length == 0) throw new InvalidOperationException("No se encontraron los cuadros del murcielago umbrio.");
+        catalog.entries = catalog.entries.Concat(new[] { new BestiaryEntry
+        {
+            species = BestiarySpecies.MurcielagoUmbrio,
+            speciesName = "Murciélago umbrío",
+            epithet = "Señor de los ecos",
+            defeatsRequired = 1,
+            portrait = frames[0],
+            portraitFrames = frames,
+            habitat = "Cielos del bosque umbrío",
+            description = "Aparece tras derrotar a diez murciélagos comunes. Desciende desde lo alto y alterna picados, barridos y oleadas de ecos.",
+            fieldNotes = "Sus embestidas se anuncian antes de empezar. Esquiva el ataque y golpéalo durante su recuperación; cinco golpes certeros bastan.",
+            grandfatherNote = "Hasta la sombra más grande deja una historia al caer."
+        } }).ToArray();
+        EditorUtility.SetDirty(catalog);
+    }
+
+    private static void EnsureSlime(BestiaryCatalog catalog)
+    {
+        if (catalog.Find(BestiarySpecies.Slime) != null) return;
+        string path = "Assets/Recursos Externos/Monsters Creatures Fantasy 2/Sprites/Slime/idle.png";
+        var frames = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>()
+            .OrderBy(sprite => int.Parse(sprite.name.Substring(sprite.name.LastIndexOf('_') + 1))).ToArray();
+        if (frames.Length == 0) throw new InvalidOperationException("No se encontraron los cuadros idle del slime.");
+        var entry = new BestiaryEntry
+        {
+            species = BestiarySpecies.Slime,
+            speciesName = "Slime",
+            epithet = "Acechador viscoso",
+            defeatsRequired = 1,
+            portrait = frames[0],
+            portraitFrames = frames,
+            habitat = "Suelo del bosque",
+            description = "Patrulla los claros y persigue a quien se acerca. Antes de embestir, se detiene un instante para advertir su ataque.",
+            fieldNotes = "Aléjate durante el aviso y responde con la espada después de la embestida. Solo hace daño mientras se lanza.",
+            grandfatherNote = "Hasta la criatura más pequeña merece una página en este libro."
+        };
+        catalog.entries = catalog.entries.Concat(new[] { entry }).ToArray();
+        EditorUtility.SetDirty(catalog);
     }
 
     private static BestiaryEntry Entry(BestiarySpecies species, string name, string epithet, int required, string prefabName, string clipName, string habitat, string description, string notes, string quote)
@@ -208,7 +259,7 @@ public static class BestiaryBuilder
 
     private static void ConfigureEnemies()
     {
-        string[] names = { "Murcielago", "Sapo", "Aguila" };
+        string[] names = { "Murcielago", "Sapo", "Aguila", "Slime", "MurcielagoUmbrio" };
         for (int i = 0; i < names.Length; i++)
         {
             string path = "Assets/Prefabs/Enemigos/" + names[i] + ".prefab";
