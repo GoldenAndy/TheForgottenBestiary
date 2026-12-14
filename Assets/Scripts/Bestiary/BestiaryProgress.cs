@@ -36,6 +36,27 @@ public static class BestiaryProgress
         DefeatRecorded = null;
     }
 
+#if UNITY_EDITOR
+    // Each press of Play in the editor is a new run, even when it starts in a level scene.
+    // Scene changes during that Play session do not call this hook again.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void BeginFreshEditorPlaySession() => BeginNewRun();
+
+    [UnityEditor.InitializeOnLoadMethod]
+    private static void RegisterEditorPlayStop()
+    {
+        UnityEditor.EditorApplication.playModeStateChanged -= OnEditorPlayModeChanged;
+        UnityEditor.EditorApplication.playModeStateChanged += OnEditorPlayModeChanged;
+    }
+
+    private static void OnEditorPlayModeChanged(UnityEditor.PlayModeStateChange state)
+    {
+        if (state != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
+        UseStore(new PlayerPrefsBestiaryStore());
+        BeginNewRun();
+    }
+#endif
+
     // Explicit stable keys: renaming the display name does not lose saved progress.
     public static string SaveKey(BestiarySpecies species)
     {
