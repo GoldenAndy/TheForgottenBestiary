@@ -14,7 +14,13 @@ public static class BestiaryBootstrap
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureInitialScene() { EnsureJournal(); }
 
-    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { EnsureJournal(); }
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { InitializeScene(scene); }
+
+    private static void InitializeScene(Scene scene)
+    {
+        if (scene.name == "MainMenu") BestiaryProgress.BeginNewRun();
+        EnsureJournal();
+    }
 
     private static void EnsureJournal()
     {

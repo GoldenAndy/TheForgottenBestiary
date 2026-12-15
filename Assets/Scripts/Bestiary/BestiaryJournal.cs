@@ -11,7 +11,7 @@ public sealed class BestiaryJournalView
     public CanvasGroup overlayFade;
     public RectTransform book;
     public GameObject letterPage, lockedPage, entryPage;
-    public TMP_Text letterBody, lockedName, entryName, entryEpithet;
+    public TMP_Text letterBody, lockedName, lockedProgress, entryName, entryEpithet;
     public TMP_Text habitat, description, fieldNotes, grandfatherNote, observedCount;
     public TMP_Text completion, pageNumber, hintLabel, notificationLabel;
     public Image portrait;
@@ -187,8 +187,9 @@ public sealed class BestiaryJournal : MonoBehaviour
         view.portrait.rectTransform.localScale = Vector3.one;
         if (entry != null)
         {
-            // A sealed page contains no enemy image, statistics, lore or kill counter.
             view.lockedName.text = entry.speciesName;
+            if (view.lockedProgress != null)
+                view.lockedProgress.text = "DERROTADOS: " + BestiaryProgress.Count(entry.species) + " / " + Mathf.Max(1, entry.defeatsRequired);
             if (unlocked)
             {
                 displayedEntry = entry;
@@ -218,7 +219,12 @@ public sealed class BestiaryJournal : MonoBehaviour
         view.hintLabel.text = "B  ·  BESTIARIO   " + unlocked + "/" + catalog.entries.Length;
         if (view.indexStates != null)
             for (int i = 1; i < view.indexStates.Length; i++)
-                view.indexStates[i].text = BestiaryProgress.IsUnlocked(catalog.entries[i - 1]) ? "REGISTRO REVELADO" : "PÁGINA SELLADA";
+            {
+                var entry = catalog.entries[i - 1];
+                view.indexStates[i].text = BestiaryProgress.IsUnlocked(entry)
+                    ? "REGISTRO REVELADO"
+                    : BestiaryProgress.Count(entry.species) + " / " + Mathf.Max(1, entry.defeatsRequired) + " DERROTADOS";
+            }
     }
 
     private void OnDefeatRecorded(BestiarySpecies species, int count)

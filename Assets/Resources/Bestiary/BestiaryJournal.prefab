@@ -4140,7 +4140,7 @@ GameObject:
   - component: {fileID: 1977736829210808143}
   - component: {fileID: 1594736477542382996}
   m_Layer: 5
-  m_Name: Silencio
+  m_Name: Progreso_Desbloqueo
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4193,7 +4193,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "La tinta a\xFAn guarda silencio."
+  m_text: 'DERROTADOS: 0 / 5'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1361d6f983177ef4e97b42cba85f912f, type: 2}
   m_sharedMaterial: {fileID: 9211852793667861643, guid: 1361d6f983177ef4e97b42cba85f912f, type: 2}
@@ -4203,7 +4203,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.46666667, g: 0.30980393, b: 0.1882353, a: 1}
+  m_fontColor: {r: 0.25490198, g: 0.15294118, b: 0.11372549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -4220,8 +4220,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 29
-  m_fontSizeBase: 29
+  m_fontSize: 32
+  m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -5806,6 +5806,7 @@ MonoBehaviour:
     entryPage: {fileID: 8678923146451278906}
     letterBody: {fileID: 8058045554559238284}
     lockedName: {fileID: 2830008659575677664}
+    lockedProgress: {fileID: 1594736477542382996}
     entryName: {fileID: 3611508800733313447}
     entryEpithet: {fileID: 4434200751795227632}
     habitat: {fileID: 4738490855274013241}

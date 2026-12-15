@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 5181706347706986308}
   - component: {fileID: 4523490118435123791}
   - component: {fileID: 1386003008424607747}
+  - component: {fileID: 778899001122334455}
   m_Layer: 8
   m_Name: MurcielagoUmbrio
   m_TagString: Untagged
@@ -95,12 +96,31 @@ CapsuleCollider2D:
   m_CallbackLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
   m_Offset: {x: 0, y: 0}
   m_Size: {x: 1.55, y: 0.78}
   m_Direction: 1
+--- !u!114 &778899001122334455
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5359549877460637958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 466fad9dc0780464d8e055d05fa71181, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  dano: 1
+  fuerzaEmpuje: 6
+  tiempoEntreDanos: 0.75
+  empujeSoloHorizontal: 1
+  capasObjetivo:
+    serializedVersion: 2
+    m_Bits: 64
 --- !u!114 &5181706347706986308
 MonoBehaviour:
   m_ObjectHideFlags: 0

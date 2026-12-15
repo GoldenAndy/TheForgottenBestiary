@@ -70,7 +70,7 @@ MonoBehaviour:
   - species: 3
     speciesName: Slime
     epithet: Acechador viscoso
-    defeatsRequired: 1
+    defeatsRequired: 2
     portrait: {fileID: 8793639957104055765, guid: df6e574b84354394e8f320364f10d595, type: 3}
     portraitFrames:
     - {fileID: 8793639957104055765, guid: df6e574b84354394e8f320364f10d595, type: 3}

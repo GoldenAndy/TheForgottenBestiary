@@ -130,7 +130,7 @@ public static class BestiaryBuilder
         ImageRect("Ornamento", locked, new Vector2(0, 175), new Vector2(216, 13), ornament);
         ImageRect("Sello_De_Cera", locked, new Vector2(0, 45), new Vector2(119, 119), seal);
         ImageRect("Candado", locked, new Vector2(0, 46), new Vector2(38, 38), lockIcon, Gold);
-        Text("Silencio", locked, new Vector2(0, -80), new Vector2(440, 60), "La tinta aún guarda silencio.", 29, Muted);
+        v.lockedProgress = Text("Progreso_Desbloqueo", locked, new Vector2(0, -80), new Vector2(440, 60), "DERROTADOS: 0 / 5", 32, Ink, titleFont);
         Text("Sin_Informacion", locked, new Vector2(0, -145), new Vector2(428, 60), "Los secretos de esta especie\npermanecen sellados.", 24, Muted);
 
         var entryPage = Rect("Registro_Revelado", content, Vector2.zero, new Vector2(490, 610));
@@ -221,7 +221,13 @@ public static class BestiaryBuilder
 
     private static void EnsureSlime(BestiaryCatalog catalog)
     {
-        if (catalog.Find(BestiarySpecies.Slime) != null) return;
+        var existing = catalog.Find(BestiarySpecies.Slime);
+        if (existing != null)
+        {
+            existing.defeatsRequired = 2;
+            EditorUtility.SetDirty(catalog);
+            return;
+        }
         string path = "Assets/Recursos Externos/Monsters Creatures Fantasy 2/Sprites/Slime/idle.png";
         var frames = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>()
             .OrderBy(sprite => int.Parse(sprite.name.Substring(sprite.name.LastIndexOf('_') + 1))).ToArray();
@@ -231,7 +237,7 @@ public static class BestiaryBuilder
             species = BestiarySpecies.Slime,
             speciesName = "Slime",
             epithet = "Acechador viscoso",
-            defeatsRequired = 1,
+            defeatsRequired = 2,
             portrait = frames[0],
             portraitFrames = frames,
             habitat = "Suelo del bosque",

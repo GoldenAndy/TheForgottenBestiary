@@ -21,7 +21,6 @@ public sealed class FinalDemoTrasAguilas : MonoBehaviour
     {
         primeraDerrotada = primeraAguila != null && primeraAguila.EstaMuerto;
         segundaDerrotada = segundaAguila != null && segundaAguila.EstaMuerto;
-        RevisarFinal();
     }
 
     private void OnDisable()
@@ -30,8 +29,14 @@ public sealed class FinalDemoTrasAguilas : MonoBehaviour
         if (segundaAguila != null) segundaAguila.OnDerrotado -= AlDerrotarSegunda;
     }
 
-    private void AlDerrotarPrimera(DamageInfo _) { primeraDerrotada = true; RevisarFinal(); }
-    private void AlDerrotarSegunda(DamageInfo _) { segundaDerrotada = true; RevisarFinal(); }
+    private void AlDerrotarPrimera(DamageInfo _) { primeraDerrotada = true; }
+    private void AlDerrotarSegunda(DamageInfo _) { segundaDerrotada = true; }
+
+    private void OnTriggerEnter2D(Collider2D other)
+    {
+        if (other.GetComponentInParent<PlayerVida>() != null)
+            RevisarFinal();
+    }
 
     private void RevisarFinal()
     {

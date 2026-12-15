@@ -199,7 +199,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6a015e219a5ffb14d9036b46a90d49a6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  vidaMaxima: 2
+  vidaMaxima: 3
   destruirAlMorir: 1
   retrasoDestruccion: 0
 --- !u!114 &1109229407427405958

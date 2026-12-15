@@ -9,6 +9,7 @@ using UnityEngine.Rendering.Universal;
 public static class MurcielagoUmbrioBuilder
 {
     private const string SpriteFolder = "Assets/Recursos Externos/Monsters Creatures Fantasy 2/Sprites/Bat/";
+    private const string EchoSpritePath = "Assets/Sprites/Enemigos/Murciélago/volando/bat-fly1.png";
     private const string BossPath = "Assets/Prefabs/Enemigos/MurcielagoUmbrio.prefab";
     private const string EchoPath = "Assets/Prefabs/Enemigos/MurcielagoEco.prefab";
     private const string Level2Path = "Assets/Scenes/Nivel_2.unity";
@@ -32,12 +33,13 @@ public static class MurcielagoUmbrioBuilder
         rbEco.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         var hitEco = proyectil.AddComponent<CircleCollider2D>();
         hitEco.isTrigger = true;
-        hitEco.radius = 0.18f;
+        hitEco.radius = 0.12f;
         var visualEco = proyectil.AddComponent<SpriteRenderer>();
-        visualEco.sprite = volar[0];
-        visualEco.color = new Color(0.77f, 0.48f, 1f, 0.95f);
+        visualEco.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(EchoSpritePath);
+        if (visualEco.sprite == null) throw new FileNotFoundException("Falta el sprite morado del murciélago común.");
+        visualEco.color = Color.white;
         visualEco.sortingOrder = 14;
-        proyectil.transform.localScale = Vector3.one * 0.67f;
+        proyectil.transform.localScale = Vector3.one;
         proyectil.AddComponent<MurcielagoEco>();
         try { PrefabUtility.SaveAsPrefabAsset(proyectil, EchoPath); }
         finally { UnityEngine.Object.DestroyImmediate(proyectil); }
@@ -51,8 +53,12 @@ public static class MurcielagoUmbrioBuilder
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         var cuerpo = jefe.AddComponent<CapsuleCollider2D>();
+        cuerpo.isTrigger = true;
         cuerpo.direction = CapsuleDirection2D.Horizontal;
         cuerpo.size = new Vector2(1.55f, 0.78f);
+        var contactoCuerpo = jefe.AddComponent<EnemigoContacto>();
+        Set(contactoCuerpo, "capasObjetivo", (LayerMask)(1 << 6));
+        Set(contactoCuerpo, "dano", 1);
         var vida = jefe.AddComponent<EnemigoVida>();
         Set(vida, "vidaMaxima", 5);
         Set(vida, "retrasoDestruccion", 1.3f);

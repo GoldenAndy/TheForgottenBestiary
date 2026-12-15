@@ -91,7 +91,7 @@ public static class BestiaryValidation
             journal.ShowPage(1);
             Require(view.lockedPage.activeSelf && !view.entryPage.activeSelf && view.portrait.sprite == null, "Página sellada sin retrato ni información");
             checks.Add("Bloqueo visual correcto");
-            int[] required = { 5, 10, 3, 1, 1 };
+            int[] required = { 5, 10, 3, 2, 1 };
             string[] prefabs = { "Murcielago", "Sapo", "Aguila", "Slime", "MurcielagoUmbrio" };
             for (int i = 0; i < required.Length; i++)
             {
